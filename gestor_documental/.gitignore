@@ -1,0 +1,6 @@
+gestor_documental.db
+matriz_documental.xlsx
+ajustes_usuario.json
+storage/*
+!storage/.gitkeep
+__pycache__/

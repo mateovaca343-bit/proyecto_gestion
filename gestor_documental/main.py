@@ -1,0 +1,469 @@
+# -*- coding: utf-8 -*-
+"""
+Sistema de Gestión Documental - CELEC EP
+=========================================
+Aplicación de consola que centraliza la información de archivos en una
+base de datos, genera automáticamente el código único de identificación
+(COD) y mantiene sincronizada la matriz documental en Excel.
+
+Código:
+UNIDAD-ÁREA-DEPARTAMENTO-TIPO_PROYECTO-PROYECTO-FASE-DISCIPLINA-
+TIPO_DOCUMENTO-AÑO-MES-SECUENCIAL-ESTADO
+Ejemplo: MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001-A1
+
+Flujo principal:
+Seleccionar archivo -> Seleccionar datos documentales -> Obtener año y mes
+-> Determinar combinación -> Generar nuevo secuencial -> Construir código
+-> Registrar documento
+"""
+
+import os
+import shutil
+from datetime import datetime
+
+import db
+import excel_matriz
+import pdf_metadata
+import codigo_parser
+import ajustes
+from config import MESES, PALABRAS_CLAVE_TIPO_DOCUMENTO
+
+
+# --------------------------------------------------------------------------
+# Utilidades de interfaz de consola
+# --------------------------------------------------------------------------
+def limpiar_pantalla():
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def titulo(texto):
+    print("\n" + "=" * 70)
+    print(texto)
+    print("=" * 70)
+
+
+def elegir_de_catalogo(tipo, etiqueta, sugerencia=None):
+    """
+    Muestra el catálogo disponible para 'tipo' y obliga a elegir un código
+    válido (nunca texto libre). Permite agregar un valor nuevo si aún no
+    existe en el catálogo.
+    """
+    while True:
+        opciones = db.listar_catalogo(tipo)
+        sugerencia_valida = sugerencia if (sugerencia and any(cod == sugerencia for cod, _ in opciones)) else None
+        print(f"\n-- {etiqueta} --")
+        for i, (cod, nombre) in enumerate(opciones, start=1):
+            marca = "  <-- sugerido" if sugerencia_valida and cod == sugerencia_valida else ""
+            print(f"  {i}. {cod:<6} {nombre}{marca}")
+        print("  0. Agregar nuevo valor al catálogo")
+
+        prefijo = f" (ENTER = {sugerencia_valida})" if sugerencia_valida else ""
+        entrada = input(f"Seleccione {etiqueta} (número){prefijo}: ").strip()
+        if entrada == "" and sugerencia_valida:
+            return sugerencia_valida
+        if entrada == "0":
+            nuevo_cod = input("  Código nuevo (ej. XYZ): ").strip().upper()
+            nuevo_nombre = input("  Nombre / descripción: ").strip()
+            if nuevo_cod and nuevo_nombre:
+                if db.agregar_valor_catalogo(tipo, nuevo_cod, nuevo_nombre):
+                    print(f"  Valor '{nuevo_cod}' agregado al catálogo de {etiqueta}.")
+                else:
+                    print("  Ese código ya existe en el catálogo.")
+            continue
+        if entrada.isdigit() and 1 <= int(entrada) <= len(opciones):
+            return opciones[int(entrada) - 1][0]
+        print("  Opción inválida, intente de nuevo.")
+
+
+def elegir_mes(sugerencia=None):
+    sugerencia_valida = sugerencia if any(cod == sugerencia for cod, _ in MESES) else None
+    print("\n-- MES --")
+    for i, (cod, nombre) in enumerate(MESES, start=1):
+        marca = "  <-- sugerido" if sugerencia_valida and cod == sugerencia_valida else ""
+        print(f"  {i}. {cod} {nombre}{marca}")
+    prefijo = f" (ENTER = {sugerencia_valida})" if sugerencia_valida else ""
+    while True:
+        entrada = input(f"Seleccione MES (número){prefijo}: ").strip()
+        if entrada == "" and sugerencia_valida:
+            return sugerencia_valida
+        if entrada.isdigit() and 1 <= int(entrada) <= len(MESES):
+            return MESES[int(entrada) - 1][0]
+        print("  Opción inválida.")
+
+
+def sugerir_tipo_documento(texto_busqueda):
+    for codigo, palabras in PALABRAS_CLAVE_TIPO_DOCUMENTO.items():
+        if any(p in texto_busqueda for p in palabras):
+            return codigo
+    return None
+
+
+def pedir_con_sugerencia(etiqueta, sugerencia):
+    """
+    input() que muestra una sugerencia entre corchetes (tomada de los
+    metadatos del archivo o de la fecha del sistema) y la usa como valor
+    por defecto si el usuario solo presiona ENTER. El usuario siempre
+    puede escribir un valor distinto para corregirla.
+    """
+    if sugerencia:
+        entrada = input(f"{etiqueta} [{sugerencia}]: ").strip()
+        return entrada or sugerencia
+    return input(f"{etiqueta}: ").strip()
+
+
+# --------------------------------------------------------------------------
+# Flujo: registrar nuevo documento
+# --------------------------------------------------------------------------
+def registrar_nuevo_documento():
+    titulo("REGISTRAR NUEVO DOCUMENTO")
+
+    ruta_origen = input(
+        "Ruta completa del archivo a incorporar "
+        "(ej. /home/usuario/Documentos/acta_reunion.pdf): "
+    ).strip().strip('"')
+
+    if not os.path.isfile(ruta_origen):
+        print(f"\n[ERROR] No se encontró el archivo en: {ruta_origen}")
+        return
+
+    nombre_original = os.path.basename(ruta_origen)
+    extension = os.path.splitext(nombre_original)[1]
+
+    # --- Análisis automático inicial del archivo ---
+    stat = os.stat(ruta_origen)
+    fecha_mod = datetime.fromtimestamp(stat.st_mtime)
+
+    print(f"\nArchivo detectado : {nombre_original}")
+    print(f"Tamaño             : {stat.st_size / 1024:.1f} KB")
+    print(f"Fecha modificación : {fecha_mod.strftime('%Y-%m-%d')}")
+
+    # --- Lectura automática de metadatos del PDF (si aplica) ---
+    metadatos = pdf_metadata.extraer_metadatos_pdf(ruta_origen)
+    if pdf_metadata.es_pdf(ruta_origen):
+        if any(metadatos[k] for k in ("titulo", "autor", "asunto", "palabras_clave", "fecha_creacion")):
+            print("\nMetadatos leídos automáticamente del PDF:")
+            if metadatos["titulo"]:
+                print(f"  Título          : {metadatos['titulo']}")
+            if metadatos["autor"]:
+                print(f"  Autor           : {metadatos['autor']}")
+            if metadatos["asunto"]:
+                print(f"  Asunto          : {metadatos['asunto']}")
+            if metadatos["palabras_clave"]:
+                print(f"  Palabras clave  : {metadatos['palabras_clave']}")
+            if metadatos["fecha_creacion"]:
+                print(f"  Fecha creación  : {metadatos['fecha_creacion'].strftime('%Y-%m-%d')}")
+            if metadatos["num_paginas"]:
+                print(f"  Páginas         : {metadatos['num_paginas']}")
+        else:
+            print("\n(No se encontraron metadatos legibles en este PDF; se usará solo el nombre/fecha del archivo.)")
+
+    # Fecha "de referencia" para AÑO/MES/FECHA: se prioriza la fecha de
+    # creación embebida en el PDF sobre la fecha de modificación del
+    # archivo en disco, por ser más confiable.
+    fecha_referencia = metadatos["fecha_creacion"] or fecha_mod
+    anio_sugerido = f"{fecha_referencia.year % 100:02d}"   # 2 dígitos, ej. 26
+    mes_sugerido = f"{fecha_referencia.month:02d}"
+
+    texto_busqueda = pdf_metadata.texto_para_busqueda_de_tipo(metadatos, nombre_original)
+    tipo_documento_sugerido = sugerir_tipo_documento(texto_busqueda)
+    if tipo_documento_sugerido:
+        print(f"\nTipo de documento sugerido: {tipo_documento_sugerido}")
+
+    # --- Detección de un COD ya existente en el nombre o metadatos ---
+    # Si el archivo ya fue codificado antes por este sistema (su nombre
+    # o el Título interno del PDF ya trae el código completo), se usan
+    # esos valores como sugerencia prioritaria en cada campo, en vez de
+    # obligar a elegirlos otra vez desde cero. El secuencial NUNCA se
+    # reutiliza: siempre se genera uno nuevo para este registro.
+    deteccion = codigo_parser.detectar_codigo_existente(
+        nombre_original, metadatos["titulo"], metadatos["asunto"],
+        metadatos["palabras_clave"], metadatos["texto_muestra"],
+    )
+    campos_detectados = {}
+    if deteccion:
+        campos_detectados = deteccion["campos"]
+        print(f"\n✔ Se detectó un código ya existente en el archivo: {deteccion['codigo_detectado']}")
+        print("  Se usarán sus valores como sugerencia en los campos correspondientes")
+        print("  (presione ENTER para aceptar cada sugerencia, o elija otro número para corregirla).")
+        if deteccion["advertencias"]:
+            print("  Aviso: algunas partes del código no se pudieron validar y se ignoran:")
+            for adv in deteccion["advertencias"]:
+                print(f"    - {adv}")
+
+    # --- Selección de atributos documentales (siempre desde catálogo) ---
+    unidad = elegir_de_catalogo("unidad", "UNIDAD", sugerencia=campos_detectados.get("unidad"))
+    area = elegir_de_catalogo("area", "ÁREA", sugerencia=campos_detectados.get("area"))
+    departamento = elegir_de_catalogo("departamento", "DEPARTAMENTO",
+                                       sugerencia=campos_detectados.get("departamento"))
+    tipo_proyecto = elegir_de_catalogo("tipo_proyecto", "TIPO DE PROYECTO",
+                                        sugerencia=campos_detectados.get("tipo_proyecto"))
+    proyecto = elegir_de_catalogo("proyecto", "PROYECTO", sugerencia=campos_detectados.get("proyecto"))
+    fase = elegir_de_catalogo("fase", "FASE", sugerencia=campos_detectados.get("fase"))
+    disciplina = elegir_de_catalogo("disciplina", "DISCIPLINA", sugerencia=campos_detectados.get("disciplina"))
+    tipo_documento = elegir_de_catalogo(
+        "tipo_documento", "TIPO DOCUMENTO",
+        sugerencia=campos_detectados.get("tipo_documento") or tipo_documento_sugerido,
+    )
+
+    anio_sugerido = campos_detectados.get("anio") or anio_sugerido
+    anio = input(f"\nAÑO (2 dígitos) [{anio_sugerido}]: ").strip() or anio_sugerido
+    anio = anio.zfill(2)[-2:]
+    mes = elegir_mes(sugerencia=campos_detectados.get("mes") or mes_sugerido)
+
+    estado = elegir_de_catalogo("estado", "ESTADO", sugerencia=campos_detectados.get("estado"))
+    clasificacion = elegir_de_catalogo("clasificacion", "CLASIFICACIÓN")
+    tipo_ai = elegir_de_catalogo("tipo_ai", "TIPO AI")
+
+    print()
+    solicitante = pedir_con_sugerencia("SOLICITANTE", metadatos["autor"])
+
+    if metadatos["fecha_creacion"]:
+        fecha_sugerida = metadatos["fecha_creacion"].strftime("%-d/%-m/%Y") if os.name != "nt" \
+            else metadatos["fecha_creacion"].strftime("%d/%m/%Y")
+    else:
+        fecha_sugerida = datetime.now().strftime("%-d/%-m/%Y") if os.name != "nt" \
+            else datetime.now().strftime("%d/%m/%Y")
+    fecha = pedir_con_sugerencia("FECHA (D/M/AAAA)", fecha_sugerida)
+
+    observacion_sugerida = metadatos["titulo"] or metadatos["asunto"]
+    observacion = pedir_con_sugerencia("OBSERVACIÓN", observacion_sugerida)
+
+    # --- Previsualización del secuencial / código antes de confirmar ---
+    secuencial_preview = db.generar_secuencial(
+        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+        tipo_documento, anio,
+    )
+    estado_preview = db.generar_version_estado(
+        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+        tipo_documento, anio, estado,
+    )
+    cod_preview = db.construir_codigo(
+        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+        tipo_documento, anio, mes, secuencial_preview, estado_preview,
+    )
+    print(f"\nSecuencial a generar: {secuencial_preview}")
+    print(f"Estado (versión) a generar: {estado_preview}")
+    print(f"Código a generar: {cod_preview}")
+
+    # --- Carpeta destino (recuerda la última usada) ---
+    carpeta_destino = ajustes.cargar_carpeta_destino()
+    nueva_carpeta = input(f"Carpeta destino [{carpeta_destino}]: ").strip().strip('"')
+    if nueva_carpeta:
+        carpeta_destino = nueva_carpeta
+        os.makedirs(carpeta_destino, exist_ok=True)
+        ajustes.guardar_carpeta_destino(carpeta_destino)
+
+    destino_nombre = f"{cod_preview}{extension}"
+    destino_ruta = os.path.join(carpeta_destino, destino_nombre)
+    print(f"Se guardará en: {destino_ruta}")
+
+    confirmar = input("\n¿Confirmar registro? (S/N): ").strip().lower()
+    if confirmar != "s":
+        print("Registro cancelado.")
+        return
+
+    if pdf_metadata.es_pdf(self.ruta_archivo):
+        try:
+            pdf_metadata.escribir_pdf_con_titulo(self.ruta_archivo, destino_ruta, cod_preview)
+        except pdf_metadata.PdfMetadataError:
+            shutil.copy2(self.ruta_archivo, destino_ruta)
+    else:
+        # Aplica para docx y cualquier otro archivo: solo cambia el nombre
+        shutil.copy2(self.ruta_archivo, destino_ruta)
+
+
+    # --- Guardar el archivo. Si es un PDF, además se reescribe su Título ---
+    # --- interno para que quede igual al COD.                           ---
+    if pdf_metadata.es_pdf(ruta_origen):
+        try:
+            pdf_metadata.escribir_pdf_con_titulo(ruta_origen, destino_ruta, cod_preview)
+            print("✔ Título interno del PDF actualizado al COD.")
+        except pdf_metadata.PdfMetadataError as e:
+            print(f"[AVISO] No se pudo actualizar el título del PDF ({e}); se copiará sin modificar.")
+            shutil.copy2(ruta_origen, destino_ruta)
+    else:
+        shutil.copy2(ruta_origen, destino_ruta)
+
+    datos = dict(
+        unidad=unidad, area=area, departamento=departamento, tipo_proyecto=tipo_proyecto,
+        proyecto=proyecto, fase=fase, disciplina=disciplina, tipo_documento=tipo_documento,
+        anio=anio, mes=mes, estado=estado, clasificacion=clasificacion, tipo_ai=tipo_ai,
+        solicitante=solicitante, fecha=fecha, observacion=observacion,
+        ruta_archivo=destino_ruta, nombre_original=nombre_original,
+    )
+
+    try:
+        cod_final = db.registrar_documento(datos)
+    except ValueError as e:
+        print(f"\n[ERROR] {e}")
+        os.remove(destino_ruta)
+        return
+
+    excel_matriz.exportar_matriz()
+    print(f"\n✔ Documento registrado con código: {cod_final}")
+    print(f"✔ Archivo almacenado en: {destino_ruta}")
+    print(f"✔ Matriz Excel actualizada.")
+
+
+# --------------------------------------------------------------------------
+# Flujo: listar / buscar documentos
+# --------------------------------------------------------------------------
+def listar_o_buscar_documentos():
+    titulo("LISTADO DE DOCUMENTOS")
+    filtro = input("Filtrar por texto (COD, solicitante u observación) - vacío para ver todos: ").strip()
+    documentos = db.listar_documentos(filtro or None)
+
+    if not documentos:
+        print("\nNo se encontraron documentos.")
+        return
+
+    print(f"\n{'COD':45} {'SOLICITANTE':20} {'ESTADO':8} {'FECHA':12}")
+    print("-" * 90)
+    for d in documentos:
+        print(f"{d['cod']:45} {d['solicitante']:20} {d['estado']:8} {d['fecha']:12}")
+    print(f"\nTotal: {len(documentos)} documento(s).")
+
+
+# --------------------------------------------------------------------------
+# Flujo: gestionar catálogos
+# --------------------------------------------------------------------------
+def gestionar_catalogos():
+    titulo("GESTIÓN DE CATÁLOGOS")
+    tipos = ["unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
+              "disciplina", "tipo_documento", "estado", "clasificacion", "tipo_ai"]
+    for i, t in enumerate(tipos, start=1):
+        print(f"  {i}. {t}")
+    entrada = input("Seleccione catálogo a revisar/editar (número): ").strip()
+    if not (entrada.isdigit() and 1 <= int(entrada) <= len(tipos)):
+        print("Opción inválida.")
+        return
+    tipo = tipos[int(entrada) - 1]
+
+    print("\n  1. Ver / agregar valores")
+    print("  2. Eliminar un valor")
+    sub = input("Seleccione una opción: ").strip()
+    if sub == "2":
+        eliminar_valor_catalogo_flujo(tipo)
+    else:
+        elegir_de_catalogo(tipo, tipo.upper())
+
+
+def eliminar_valor_catalogo_flujo(tipo):
+    opciones = db.listar_catalogo(tipo)
+    if not opciones:
+        print("  Este catálogo no tiene valores.")
+        return
+
+    print(f"\n-- Eliminar valor de {tipo.upper()} --")
+    for i, (cod, nombre) in enumerate(opciones, start=1):
+        print(f"  {i}. {cod:<6} {nombre}")
+    entrada = input("Seleccione el valor a eliminar (número, ENTER para cancelar): ").strip()
+    if not entrada:
+        print("  Cancelado.")
+        return
+    if not (entrada.isdigit() and 1 <= int(entrada) <= len(opciones)):
+        print("  Opción inválida.")
+        return
+
+    codigo = opciones[int(entrada) - 1][0]
+    n_en_uso = db.contar_documentos_con_valor_catalogo(tipo, codigo)
+    if n_en_uso:
+        print(f"  Aviso: {n_en_uso} documento(s) ya registrado(s) usan este valor. "
+              "Su COD ya generado no cambiará; el valor solo dejará de estar disponible "
+              "para elegir en registros nuevos.")
+
+    confirmar = input(f"  ¿Eliminar '{codigo}' del catálogo? (S/N): ").strip().lower()
+    if confirmar != "s":
+        print("  Cancelado.")
+        return
+
+    if db.eliminar_valor_catalogo(tipo, codigo):
+        print(f"  Valor '{codigo}' eliminado del catálogo.")
+    else:
+        print("  Ese valor ya no existe en el catálogo.")
+
+
+# --------------------------------------------------------------------------
+# Flujo: eliminar un documento (registro + archivo)
+# --------------------------------------------------------------------------
+def eliminar_documento_flujo():
+    titulo("ELIMINAR DOCUMENTO")
+    cod = input("COD del documento a eliminar (o parte de él para buscar): ").strip()
+    if not cod:
+        print("Cancelado.")
+        return
+
+    doc = db.obtener_documento_por_cod(cod)
+    if not doc:
+        coincidencias = db.listar_documentos(cod)
+        if not coincidencias:
+            print(f"\n[ERROR] No se encontró ningún documento que coincida con '{cod}'.")
+            return
+        if len(coincidencias) > 1:
+            print(f"\nSe encontraron {len(coincidencias)} coincidencias, sea más específico:")
+            for d in coincidencias[:20]:
+                print(f"  - {d['cod']}")
+            return
+        doc = coincidencias[0]
+
+    print(f"\nCOD         : {doc['cod']}")
+    print(f"Solicitante : {doc['solicitante']}")
+    print(f"Fecha       : {doc['fecha']}")
+    print(f"Archivo     : {doc['ruta_archivo']}")
+
+    confirmar = input("\n¿Eliminar definitivamente este documento (registro + archivo)? (S/N): ").strip().lower()
+    if confirmar != "s":
+        print("Cancelado.")
+        return
+
+    ruta_archivo = db.eliminar_documento(doc["cod"])
+    if ruta_archivo and os.path.isfile(ruta_archivo):
+        try:
+            os.remove(ruta_archivo)
+            print("✔ Archivo eliminado del repositorio.")
+        except OSError as e:
+            print(f"[AVISO] El registro se borró de la base de datos, pero no se pudo eliminar "
+                  f"el archivo ({e}).")
+
+    excel_matriz.exportar_matriz()
+    print(f"✔ Documento {doc['cod']} eliminado y matriz Excel actualizada.")
+
+
+# --------------------------------------------------------------------------
+# Menú principal
+# --------------------------------------------------------------------------
+def menu_principal():
+    db.init_db()
+    while True:
+        titulo("SISTEMA DE GESTIÓN DOCUMENTAL")
+        print("1. Registrar nuevo documento")
+        print("2. Listar / buscar documentos")
+        print("3. Gestionar catálogos")
+        print("4. Exportar / actualizar matriz Excel")
+        print("5. Eliminar documento")
+        print("6. Salir")
+        opcion = input("\nSeleccione una opción: ").strip()
+
+        if opcion == "1":
+            registrar_nuevo_documento()
+        elif opcion == "2":
+            listar_o_buscar_documentos()
+        elif opcion == "3":
+            gestionar_catalogos()
+        elif opcion == "4":
+            ruta = excel_matriz.exportar_matriz()
+            print(f"\n✔ Matriz exportada en: {ruta}")
+        elif opcion == "5":
+            eliminar_documento_flujo()
+        elif opcion == "6":
+            print("Hasta luego.")
+            break
+        else:
+            print("Opción inválida.")
+
+        input("\nPresione ENTER para continuar...")
+        limpiar_pantalla()
+
+
+if __name__ == "__main__":
+    menu_principal()
