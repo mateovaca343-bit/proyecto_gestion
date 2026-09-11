@@ -19,9 +19,7 @@ os.makedirs(STORAGE_DIR, exist_ok=True)
 TITULO_MATRIZ = "CODIFICACIÓN DE ACTIVOS DE INFORMACIÓN"
 SUBTITULO_MATRIZ = "DIRECCIÓN DE PLANIFICACIÓN Y DESARROLLO DE PROYECTOS DE EXPANSIÓN"
 
-# --------------------------------------------------------------------------
 # Columnas oficiales de la matriz documental, en este orden exacto.
-# --------------------------------------------------------------------------
 COLUMNAS_MATRIZ = [
     "N.º", "UNIDAD", "ÁREA", "DEPARTAMENTO", "TIPO DE PROYECTO", "PROYECTO",
     "FASE", "DISCIPLINA", "TIPO DOCUMENTO", "AÑO", "MES", "SECUENCIAL",
@@ -43,12 +41,10 @@ CAMPOS_AGRUPACION_SECUENCIAL = [
     "disciplina", "tipo_documento",
 ]
 
-# --------------------------------------------------------------------------
 # Catálogos semilla. Cada catálogo es una lista de tuplas (codigo, nombre).
 # "codigo" es lo que se usa para construir el COD; "nombre" es la etiqueta
 # legible que se muestra en los menús. AJUSTAR a los valores oficiales
 # definitivos de la institución antes de producción.
-# --------------------------------------------------------------------------
 CATALOGOS_SEMILLA = {
     "unidad": [
         ("CEL", "CELECEP"),

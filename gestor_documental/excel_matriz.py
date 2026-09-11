@@ -18,12 +18,14 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-from config import COLUMNAS_MATRIZ, EXCEL_PATH, TITULO_MATRIZ, SUBTITULO_MATRIZ
+import os
+
+import ajustes
+from config import COLUMNAS_MATRIZ, TITULO_MATRIZ, SUBTITULO_MATRIZ
 from db import listar_documentos
 
-# =========================
 # ESTILOS
-# =========================
+
 HEADER_FILL = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
 TITLE_FONT = Font(color="FFFFFF", bold=True, size=12)
@@ -35,7 +37,14 @@ FILA_ENCABEZADOS = 3  # fila donde van los nombres de columna (después de títu
 
 
 def exportar_matriz(path=None):
-    path = path or EXCEL_PATH
+    """
+    Exporta/actualiza la matriz. Si no se indica 'path' explícitamente,
+    se usa la carpeta que el usuario haya elegido (ajustes.cargar_ruta_excel);
+    si nunca eligió ninguna o la carpeta ya no existe, se usa la carpeta
+    por defecto del proyecto.
+    """
+    path = path or ajustes.cargar_ruta_excel()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     documentos = listar_documentos()
 
     wb = Workbook()
@@ -45,9 +54,7 @@ def exportar_matriz(path=None):
     n_columnas = len(COLUMNAS_MATRIZ)
     ultima_col_letra = get_column_letter(n_columnas)
 
-    # ==========================================================
     # ENCABEZADO INSTITUCIONAL
-    # ==========================================================
     ws.merge_cells(f"A1:{ultima_col_letra}1")
     ws["A1"] = TITULO_MATRIZ
     ws["A1"].fill = HEADER_FILL
@@ -62,9 +69,7 @@ def exportar_matriz(path=None):
     ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
     ws.row_dimensions[2].height = 22
 
-    # ==========================================================
     # ENCABEZADOS DE LA MATRIZ (fila 3)
-    # ==========================================================
     for col_idx, nombre_columna in enumerate(COLUMNAS_MATRIZ, start=1):
         celda = ws.cell(row=FILA_ENCABEZADOS, column=col_idx, value=nombre_columna)
         celda.fill = HEADER_FILL
@@ -73,9 +78,7 @@ def exportar_matriz(path=None):
         celda.border = BORDER
     ws.row_dimensions[FILA_ENCABEZADOS].height = 35
 
-    # ==========================================================
     # DATOS
-    # ==========================================================
     fila_actual = FILA_ENCABEZADOS
     for i, doc in enumerate(documentos, start=1):
         fila_actual = FILA_ENCABEZADOS + i
@@ -91,9 +94,7 @@ def exportar_matriz(path=None):
             celda.border = BORDER
             celda.alignment = Alignment(vertical="center", wrap_text=True)
 
-    # ==========================================================
     # TABLA NATIVA DE EXCEL: filtros desplegables + bandas alternadas
-    # ==========================================================
     # El rango de la tabla cubre desde los encabezados (fila 3) hasta la
     # última fila con datos. Si no hay documentos aún, la tabla solo cubre
     # la fila de encabezados.
@@ -108,9 +109,7 @@ def exportar_matriz(path=None):
     )
     ws.add_table(tabla)
 
-    # ==========================================================
     # ANCHO DE COLUMNAS
-    # ==========================================================
     anchos_por_nombre = {
         "N.º": 5, "UNIDAD": 8, "ÁREA": 8, "DEPARTAMENTO": 12,
         "TIPO DE PROYECTO": 14, "PROYECTO": 10, "FASE": 8, "DISCIPLINA": 10,
@@ -121,9 +120,7 @@ def exportar_matriz(path=None):
     for idx, nombre_columna in enumerate(COLUMNAS_MATRIZ, start=1):
         ws.column_dimensions[get_column_letter(idx)].width = anchos_por_nombre.get(nombre_columna, 12)
 
-    # ==========================================================
     # CONFIGURACIÓN FINAL
-    # ==========================================================
     ws.freeze_panes = f"A{FILA_ENCABEZADOS + 1}"
     ws.sheet_view.showGridLines = True
 

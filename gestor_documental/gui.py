@@ -29,7 +29,7 @@ import excel_matriz
 import pdf_metadata
 import codigo_parser
 import ajustes
-from config import MESES, STORAGE_DIR, EXCEL_PATH, PALABRAS_CLAVE_TIPO_DOCUMENTO
+from config import MESES, STORAGE_DIR, PALABRAS_CLAVE_TIPO_DOCUMENTO
 
 COLOR_HEADER = "#1F4E78"
 COLOR_HEADER_TEXTO = "#FFFFFF"
@@ -65,9 +65,7 @@ def abrir_en_explorador(ruta):
         messagebox.showwarning("No se pudo abrir", f"No se pudo abrir automáticamente:\n{ruta}\n\n{e}")
 
 
-# ==========================================================================
 # Combobox de catálogo con botón "+" para agregar valores nuevos al vuelo
-# ==========================================================================
 class CatalogoCombo:
     """
     Encapsula un ttk.Combobox de solo-lectura ligado a un catálogo de la
@@ -164,10 +162,7 @@ class CatalogoCombo:
 
         dialogo.bind("<Return>", lambda _e: confirmar())
 
-
-# ==========================================================================
 # Aplicación principal
-# ==========================================================================
 class GestorDocumentalApp(tk.Tk):
 
     def __init__(self):
@@ -641,9 +636,7 @@ class GestorDocumentalApp(tk.Tk):
         self.var_estado_preview.set("---")
         self.var_codigo_preview.set("(complete los campos)")
 
-    # ----------------------------------------------------------------
     # TAB 2: Documentos
-    # ----------------------------------------------------------------
     def _construir_tab_documentos(self):
         contenedor = ttk.Frame(self.tab_documentos, padding=10)
         contenedor.pack(fill="both", expand=True)
@@ -662,6 +655,15 @@ class GestorDocumentalApp(tk.Tk):
                    command=self._exportar_matriz_y_abrir).pack(side="right")
         ttk.Button(barra, text="Eliminar documento seleccionado",
                    command=self._eliminar_documento_seleccionado).pack(side="right", padx=(0, 6))
+
+        fila_carpeta_excel = ttk.Frame(contenedor)
+        fila_carpeta_excel.pack(fill="x", pady=(0, 8))
+        ttk.Label(fila_carpeta_excel, text="Matriz Excel en:", width=14).pack(side="left")
+        self.var_carpeta_excel = tk.StringVar(value=ajustes.cargar_carpeta_excel())
+        ttk.Entry(fila_carpeta_excel, textvariable=self.var_carpeta_excel, state="readonly").pack(
+            side="left", fill="x", expand=True)
+        ttk.Button(fila_carpeta_excel, text="Cambiar carpeta...",
+                   command=self._elegir_carpeta_excel).pack(side="left", padx=(6, 0))
 
         columnas = ("cod", "departamento", "tipo_documento", "estado", "solicitante", "fecha")
         self.tabla = ttk.Treeview(contenedor, columns=columnas, show="headings", height=18)
@@ -712,6 +714,18 @@ class GestorDocumentalApp(tk.Tk):
         else:
             messagebox.showwarning("Archivo no encontrado", "No se encontró el archivo en el repositorio.")
 
+    def _elegir_carpeta_excel(self):
+        carpeta_inicial = self.var_carpeta_excel.get() or ajustes.cargar_carpeta_excel()
+        carpeta = filedialog.askdirectory(title="Elegir carpeta donde guardar la matriz Excel",
+                                           initialdir=carpeta_inicial)
+        if not carpeta:
+            return
+        self.var_carpeta_excel.set(carpeta)
+        ajustes.guardar_carpeta_excel(carpeta)
+        # si ya existía una matriz en la carpeta anterior, se conserva ahí; se
+        # genera (o actualiza) una nueva en la carpeta recién elegida
+        excel_matriz.exportar_matriz()
+
     def _exportar_matriz_y_abrir(self):
         ruta = excel_matriz.exportar_matriz()
         if messagebox.askyesno("Matriz actualizada", f"Matriz exportada en:\n{ruta}\n\n¿Abrirla ahora?"):
@@ -748,9 +762,7 @@ class GestorDocumentalApp(tk.Tk):
         self._refrescar_documentos()
         messagebox.showinfo("Documento eliminado", f"Se eliminó el documento {cod}.")
 
-    # ----------------------------------------------------------------
     # TAB 3: Catálogos
-    # ----------------------------------------------------------------
     def _construir_tab_catalogos(self):
         contenedor = ttk.Frame(self.tab_catalogos, padding=10)
         contenedor.pack(fill="both", expand=True)
@@ -857,11 +869,9 @@ class GestorDocumentalApp(tk.Tk):
         else:
             messagebox.showwarning("No encontrado", "Ese valor ya no existe en el catálogo.")
 
-
 def main():
     app = GestorDocumentalApp()
     app.mainloop()
-
 
 if __name__ == "__main__":
     main()

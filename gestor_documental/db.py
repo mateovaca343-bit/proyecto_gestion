@@ -84,10 +84,7 @@ def init_db():
     conn.commit()
     conn.close()
 
-
-# --------------------------------------------------------------------------
 # Catálogos
-# --------------------------------------------------------------------------
 def listar_catalogo(tipo):
     conn = get_conn()
     filas = conn.execute(
@@ -168,9 +165,7 @@ def contar_documentos_con_valor_catalogo(tipo, codigo):
     return fila["n"]
 
 
-# --------------------------------------------------------------------------
 # Secuencial y código
-# --------------------------------------------------------------------------
 def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase,
                         disciplina, tipo_documento, anio):
     """
@@ -259,10 +254,7 @@ def construir_codigo(unidad, area, departamento, tipo_proyecto, proyecto, fase,
         tipo_documento, anio, mes, secuencial, estado,
     ])
 
-
-# --------------------------------------------------------------------------
 # Documentos
-# --------------------------------------------------------------------------
 def registrar_documento(datos):
     """
     datos: dict con las llaves unidad, area, departamento, tipo_proyecto,

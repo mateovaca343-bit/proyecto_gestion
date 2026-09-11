@@ -384,6 +384,26 @@ def eliminar_valor_catalogo_flujo(tipo):
 
 
 # --------------------------------------------------------------------------
+# Flujo: exportar / actualizar la matriz Excel (con opción de cambiar carpeta)
+# --------------------------------------------------------------------------
+def exportar_matriz_flujo():
+    titulo("EXPORTAR / ACTUALIZAR MATRIZ EXCEL")
+    carpeta_actual = ajustes.cargar_carpeta_excel()
+    print(f"Carpeta actual: {carpeta_actual}")
+    nueva_carpeta = input("Nueva carpeta (ENTER para mantener la actual): ").strip().strip('"')
+    if nueva_carpeta:
+        try:
+            os.makedirs(nueva_carpeta, exist_ok=True)
+            ajustes.guardar_carpeta_excel(nueva_carpeta)
+        except OSError as e:
+            print(f"[ERROR] No se pudo usar esa carpeta: {e}")
+            return
+
+    ruta = excel_matriz.exportar_matriz()
+    print(f"\n✔ Matriz exportada en: {ruta}")
+
+
+# --------------------------------------------------------------------------
 # Flujo: eliminar un documento (registro + archivo)
 # --------------------------------------------------------------------------
 def eliminar_documento_flujo():
@@ -451,8 +471,7 @@ def menu_principal():
         elif opcion == "3":
             gestionar_catalogos()
         elif opcion == "4":
-            ruta = excel_matriz.exportar_matriz()
-            print(f"\n✔ Matriz exportada en: {ruta}")
+            exportar_matriz_flujo()
         elif opcion == "5":
             eliminar_documento_flujo()
         elif opcion == "6":
