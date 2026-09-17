@@ -10,11 +10,13 @@ Contiene:
 - Registro, búsqueda y listado de documentos.
 
 Regla de secuencial (confirmada por el usuario):
-Cada documento registrado obtiene SIEMPRE un secuencial nuevo dentro de su
-grupo (UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+
-TIPO DOCUMENTO+AÑO). No existe reutilización de secuencial entre estados/
-revisiones: cada ESTADO (A1, B1, C1...) que se registre genera su propio
-secuencial y por lo tanto su propio COD.
+El secuencial identifica al grupo documental (UNIDAD+ÁREA+DEPARTAMENTO+
+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+AÑO), no a cada
+registro. Si el grupo ya existe en la base de datos, el secuencial se
+reutiliza tal cual (no cambia); solo se asigna un secuencial nuevo cuando
+la combinación de datos del grupo es distinta a cualquiera ya registrada.
+Cada nueva revisión/ESTADO (A1, A2, B1...) de un mismo grupo comparte,
+por lo tanto, el mismo secuencial y solo cambia el ESTADO en el COD.
 """
 
 import re
@@ -169,13 +171,40 @@ def contar_documentos_con_valor_catalogo(tipo, codigo):
 def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase,
                         disciplina, tipo_documento, anio):
     """
-    Siguiente secuencial disponible (3 dígitos: 001, 002, ...) para el grupo
-    UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+
-    TIPO DOCUMENTO+AÑO. Cada registro nuevo -incluida una nueva revisión/
-    ESTADO de un documento ya existente- obtiene su propio secuencial.
+    Secuencial (3 dígitos: 001, 002, ...) del grupo UNIDAD+ÁREA+
+    DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+
+    AÑO.
+
+    El secuencial identifica al GRUPO, no a cada registro individual:
+    - Si ya existe algún documento registrado con exactamente esta misma
+      combinación de los 9 campos, se reutiliza su mismo secuencial (no
+      cambia aunque se registre una nueva revisión/ESTADO del mismo
+      documento).
+    - Si es la primera vez que se registra esta combinación, se asigna
+      el siguiente secuencial disponible para ese grupo.
+
+    En otras palabras: el secuencial solo cambia cuando cambian los
+    datos del grupo (combinación distinta a cualquier grupo ya
+    registrado); si los datos son los mismos, se mantiene.
     """
     conn = get_conn()
-    fila = conn.execute(
+    fila_existente = conn.execute(
+        """
+        SELECT secuencial
+        FROM documentos
+        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
+          AND fase=? AND disciplina=? AND tipo_documento=? AND anio=?
+        ORDER BY id ASC LIMIT 1
+        """,
+        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+         tipo_documento, anio),
+    ).fetchone()
+
+    if fila_existente is not None:
+        conn.close()
+        return fila_existente["secuencial"]
+
+    fila_max = conn.execute(
         """
         SELECT MAX(CAST(secuencial AS INTEGER)) AS max_sec
         FROM documentos
@@ -186,7 +215,7 @@ def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase
          tipo_documento, anio),
     ).fetchone()
     conn.close()
-    actual = fila["max_sec"] or 0
+    actual = fila_max["max_sec"] or 0
     return f"{actual + 1:03d}"
 
 

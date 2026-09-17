@@ -262,16 +262,6 @@ def registrar_nuevo_documento():
         print("Registro cancelado.")
         return
 
-    if pdf_metadata.es_pdf(self.ruta_archivo):
-        try:
-            pdf_metadata.escribir_pdf_con_titulo(self.ruta_archivo, destino_ruta, cod_preview)
-        except pdf_metadata.PdfMetadataError:
-            shutil.copy2(self.ruta_archivo, destino_ruta)
-    else:
-        # Aplica para docx y cualquier otro archivo: solo cambia el nombre
-        shutil.copy2(self.ruta_archivo, destino_ruta)
-
-
     # --- Guardar el archivo. Si es un PDF, además se reescribe su Título ---
     # --- interno para que quede igual al COD.                           ---
     if pdf_metadata.es_pdf(ruta_origen):
