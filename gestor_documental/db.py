@@ -17,12 +17,27 @@ reutiliza tal cual (no cambia); solo se asigna un secuencial nuevo cuando
 la combinación de datos del grupo es distinta a cualquiera ya registrada.
 Cada nueva revisión/ESTADO (A1, A2, B1...) de un mismo grupo comparte,
 por lo tanto, el mismo secuencial y solo cambia el ESTADO en el COD.
+
+Regla de obsolescencia automática (confirmada por el usuario):
+Un "mismo documento" se identifica por UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE
+PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO, SIN importar el AÑO ni
+el MES (a diferencia del grupo del secuencial, que sí incluye el AÑO).
+Al registrar un nuevo documento con ESTADO "Aprobado", si ya existe otro
+documento distinto con esos mismos campos y también en ESTADO
+"Aprobado" (sin importar su AÑO/MES/SECUENCIAL), ese documento anterior
+cambia automáticamente a ESTADO "Obsoleto" (p. ej. de "A1" a "O1"), y su
+COD se regenera para reflejarlo. El documento nuevo conserva su propio
+ESTADO "Aprobado" sin cambios.
 """
 
+import os
 import re
+import shutil
 import sqlite3
+import warnings
 from datetime import datetime
 
+import pdf_metadata
 from config import DB_PATH, CATALOGOS_SEMILLA, CAMPOS_CODIGO, CAMPOS_AGRUPACION_SECUENCIAL
 
 
@@ -169,11 +184,16 @@ def contar_documentos_con_valor_catalogo(tipo, codigo):
 
 # Secuencial y código
 def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase,
-                        disciplina, tipo_documento, anio):
+                        disciplina, tipo_documento, anio, mes=None):
     """
     Secuencial (3 dígitos: 001, 002, ...) del grupo UNIDAD+ÁREA+
     DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+
     AÑO.
+
+    'mes' se acepta como parámetro opcional solo por compatibilidad con
+    llamadas que lo incluyan (p. ej. desde la vista previa del COD en la
+    interfaz); no participa en el cálculo, ya que el grupo del secuencial
+    no incluye el mes.
 
     El secuencial identifica al GRUPO, no a cada registro individual:
     - Si ya existe algún documento registrado con exactamente esta misma
@@ -237,18 +257,30 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
     secuencial: UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+
     DISCIPLINA+TIPO DOCUMENTO+AÑO).
 
-    El número de versión es independiente del SECUENCIAL:
+    Caso especial — "Aprobado": este ESTADO nunca acumula número de
+    versión, siempre es "<letra>1" (p. ej. "A1"), sin importar cuántas
+    veces se haya usado antes en este grupo. La versión anterior que
+    estuviera "Aprobada" pasa a "Obsoleta" automáticamente (ver
+    'registrar_documento' / '_marcar_documento_como_obsoleto'), así que
+    nunca debería coexistir con la nueva bajo el mismo número de letra.
+
+    Para cualquier otra letra de ESTADO, el número de versión es
+    independiente del SECUENCIAL:
     - Se compara la letra de ESTADO del último documento registrado en
       ese grupo con la letra nueva.
     - Si es la MISMA letra, el número continúa (se incrementa en 1).
     - Si es una letra DISTINTA (o no hay documentos previos en el
       grupo), el número se reinicia a 1.
 
-    Ejemplo: A1 -> A2 -> A3 (mismo estado, se acumula) ; luego si cambia
-    a "R" -> R1 (nueva letra, reinicia); si vuelve a "A" -> A1 (para esa
-    letra también se reinicia, porque lo último registrado no era "A").
+    Ejemplo: R1 -> R2 -> R3 (mismo estado, se acumula) ; luego si cambia
+    a "A" -> siempre A1 (nunca A2, A3...); si vuelve a "R" -> R1 (para
+    esa letra también se reinicia, porque lo último registrado no era
+    "R").
     """
     estado_letra = (estado_letra or "").strip().upper()
+
+    if estado_letra == _letra_aprobado():
+        return f"{estado_letra}1"
 
     conn = get_conn()
     fila = conn.execute(
@@ -269,6 +301,167 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
     letra_anterior, numero_anterior = _descomponer_estado(fila["estado"])
     numero = numero_anterior + 1 if letra_anterior == estado_letra else 1
     return f"{estado_letra}{numero}"
+
+
+def _letra_estado_por_nombre(nombre_objetivo):
+    """
+    Busca en el catálogo 'estado' la letra (código) cuyo nombre coincide
+    con 'nombre_objetivo' (sin distinguir mayúsculas/minúsculas ni
+    espacios). Devuelve la letra en mayúsculas, o None si ningún valor
+    del catálogo tiene ese nombre.
+    """
+    conn = get_conn()
+    filas = conn.execute("SELECT codigo, nombre FROM catalogos WHERE tipo = 'estado'").fetchall()
+    conn.close()
+    objetivo = (nombre_objetivo or "").strip().casefold()
+    for f in filas:
+        if (f["nombre"] or "").strip().casefold() == objetivo:
+            return f["codigo"].strip().upper()
+    return None
+
+
+def _letra_aprobado():
+    """Letra de catálogo para el ESTADO 'Aprobado' (por defecto 'A')."""
+    return _letra_estado_por_nombre("Aprobado") or "A"
+
+
+def _letra_obsoleto():
+    """Letra de catálogo para el ESTADO 'Obsoleto' (por defecto 'O')."""
+    return _letra_estado_por_nombre("Obsoleto") or "O"
+
+
+def _buscar_aprobados_mismo_documento(unidad, area, departamento, tipo_proyecto, proyecto,
+                                       fase, disciplina, tipo_documento, letra_aprobado,
+                                       excluir_id=None):
+    """
+    Busca documentos ya registrados que representan el MISMO documento
+    (misma combinación de UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+
+    PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO, sin importar AÑO ni MES) y
+    cuyo ESTADO actual corresponde a la letra de "Aprobado". Se usa para
+    ubicar la(s) versión(es) vigente(s) que deben pasar a "Obsoleto" al
+    registrar una nueva versión aprobada. 'excluir_id' permite dejar
+    fuera de la búsqueda el propio documento recién insertado.
+    Devuelve una lista de dicts (filas de 'documentos').
+    """
+    conn = get_conn()
+    filas = conn.execute(
+        """
+        SELECT * FROM documentos
+        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
+          AND fase=? AND disciplina=? AND tipo_documento=?
+        """,
+        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina, tipo_documento),
+    ).fetchall()
+    conn.close()
+
+    resultado = []
+    for f in filas:
+        if excluir_id is not None and f["id"] == excluir_id:
+            continue
+        letra_actual, _ = _descomponer_estado(f["estado"])
+        if letra_actual == letra_aprobado:
+            resultado.append(dict(f))
+    return resultado
+
+
+def _renombrar_archivo_a_nuevo_cod(ruta_actual, cod_nuevo):
+    """
+    Renombra el archivo del repositorio para que su nombre coincida con
+    'cod_nuevo' (misma carpeta y extensión de siempre). Si el archivo es
+    un PDF, además reescribe su metadato interno /Title con el nuevo COD
+    (igual que se hace al registrar por primera vez).
+
+    Es tolerante a fallos: si el archivo no existe en disco, o si algo
+    falla al renombrarlo/reescribirlo (permisos, archivo abierto en otro
+    programa, etc.), NO lanza excepción — solo avisa con warnings.warn y
+    devuelve la ruta original sin tocar, para no perder la referencia al
+    archivo real. Devuelve la ruta final (la nueva si tuvo éxito, o la
+    de siempre si no se pudo cambiar).
+    """
+    if not ruta_actual or not os.path.isfile(ruta_actual):
+        return ruta_actual
+
+    carpeta = os.path.dirname(ruta_actual)
+    extension = os.path.splitext(ruta_actual)[1]
+    ruta_nueva = os.path.join(carpeta, f"{cod_nuevo}{extension}")
+
+    if ruta_nueva == ruta_actual:
+        return ruta_actual
+
+    try:
+        if pdf_metadata.es_pdf(ruta_actual):
+            try:
+                pdf_metadata.escribir_pdf_con_titulo(ruta_actual, ruta_nueva, cod_nuevo)
+            except pdf_metadata.PdfMetadataError:
+                pass  # no se pudo reescribir el título: se intenta renombrar tal cual, más abajo
+            else:
+                try:
+                    os.remove(ruta_actual)
+                except OSError:
+                    pass  # el archivo nuevo con el título correcto ya quedó creado igual
+                return ruta_nueva
+
+        shutil.move(ruta_actual, ruta_nueva)
+        return ruta_nueva
+    except OSError as e:
+        warnings.warn(
+            f"No se pudo renombrar el archivo del repositorio a '{ruta_nueva}' "
+            f"(se mantiene '{ruta_actual}'): {e}"
+        )
+        return ruta_actual
+
+
+def _marcar_documento_como_obsoleto(doc):
+    """
+    Cambia el ESTADO de un documento ya registrado (dict de una fila de
+    'documentos') a la letra de "Obsoleto", y actualiza su COD para
+    reflejar el nuevo ESTADO. El SECUENCIAL, AÑO y MES del documento no
+    cambian. También renombra su archivo físico en el repositorio (y, si
+    es PDF, reescribe su título interno) para que coincida con el nuevo
+    COD; ver '_renombrar_archivo_a_nuevo_cod'. Devuelve el nuevo COD.
+
+    El número de versión de "Obsoleto" (O1, O2, ...) se calcula
+    probando secuencialmente hasta encontrar uno cuyo COD resultante no
+    choque con ningún COD ya existente en la base (en vez de basarse
+    solo en el último registro del grupo, que puede repetirse si ya
+    hay más de un documento pasando a obsoleto). Esto evita el error
+    'UNIQUE constraint failed: documentos.cod'.
+
+    Además, la conexión se cierra siempre (éxito o error) y se revierte
+    ante cualquier fallo, para no dejar la base de datos bloqueada.
+    """
+    letra_obsoleto = _letra_obsoleto()
+    conn = get_conn()
+    try:
+        numero = 1
+        while True:
+            estado_obsoleto = f"{letra_obsoleto}{numero}"
+            cod_obsoleto = construir_codigo(
+                doc["unidad"], doc["area"], doc["departamento"], doc["tipo_proyecto"],
+                doc["proyecto"], doc["fase"], doc["disciplina"], doc["tipo_documento"],
+                doc["anio"], doc["mes"], doc["secuencial"], estado_obsoleto,
+            )
+            choque = conn.execute(
+                "SELECT 1 FROM documentos WHERE cod = ? AND id != ?",
+                (cod_obsoleto, doc["id"]),
+            ).fetchone()
+            if choque is None:
+                break
+            numero += 1
+
+        ruta_final = _renombrar_archivo_a_nuevo_cod(doc["ruta_archivo"], cod_obsoleto)
+
+        conn.execute(
+            "UPDATE documentos SET estado = ?, cod = ?, ruta_archivo = ? WHERE id = ?",
+            (estado_obsoleto, cod_obsoleto, ruta_final, doc["id"]),
+        )
+        conn.commit()
+        return cod_obsoleto
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def construir_codigo(unidad, area, departamento, tipo_proyecto, proyecto, fase,
@@ -296,6 +489,13 @@ def registrar_documento(datos):
     igual que ocurre con el secuencial.
     Genera el secuencial (siempre nuevo), calcula la versión de ESTADO y
     construye el COD automáticamente.
+
+    Además, si el nuevo documento queda con ESTADO "Aprobado", cualquier
+    otro documento ya registrado que sea el MISMO documento (mismos
+    UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+
+    TIPO DOCUMENTO, sin importar AÑO ni MES) y que también esté
+    "Aprobado" pasa automáticamente a "Obsoleto" (se actualiza su ESTADO
+    y su COD en la base de datos).
     """
     secuencial = generar_secuencial(
         datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
@@ -317,7 +517,7 @@ def registrar_documento(datos):
 
     conn = get_conn()
     try:
-        conn.execute(
+        cur = conn.execute(
             """
             INSERT INTO documentos (
                 unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
@@ -336,11 +536,36 @@ def registrar_documento(datos):
             ),
         )
         conn.commit()
-        return cod
+        nuevo_id = cur.lastrowid
     except sqlite3.IntegrityError as e:
         raise ValueError(f"No se pudo registrar (código duplicado: {cod}). Detalle: {e}")
     finally:
         conn.close()
+
+    # Si el nuevo documento quedó "Aprobado", cualquier versión previa del
+    # MISMO documento (mismos campos, sin importar AÑO/MES) que también
+    # esté "Aprobada" pasa automáticamente a "Obsoleto".
+    letra_nueva, _ = _descomponer_estado(estado_final)
+    letra_aprobado = _letra_aprobado()
+    if letra_nueva == letra_aprobado:
+        anteriores_aprobados = _buscar_aprobados_mismo_documento(
+            datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
+            datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
+            letra_aprobado, excluir_id=nuevo_id,
+        )
+        for doc_previo in anteriores_aprobados:
+            try:
+                _marcar_documento_como_obsoleto(doc_previo)
+            except Exception as e:
+                # El documento nuevo ya se registró correctamente; un
+                # problema al marcar como obsoleto una versión anterior
+                # no debe hacer fallar todo el registro.
+                warnings.warn(
+                    f"No se pudo marcar como obsoleto el documento anterior "
+                    f"(id={doc_previo.get('id')}, cod={doc_previo.get('cod')}): {e}"
+                )
+
+    return cod
 
 
 def listar_documentos(filtro_texto=None):

@@ -518,7 +518,7 @@ class GestorDocumentalApp(tk.Tk):
         secuencial = db.generar_secuencial(
             valores["unidad"], valores["area"], valores["departamento"], valores["tipo_proyecto"],
             valores["proyecto"], valores["fase"], valores["disciplina"], valores["tipo_documento"],
-            valores["anio"],
+            valores["anio"], mes,
         )
         estado_version = db.generar_version_estado(
             valores["unidad"], valores["area"], valores["departamento"], valores["tipo_proyecto"],
@@ -571,15 +571,6 @@ class GestorDocumentalApp(tk.Tk):
         os.makedirs(carpeta_destino, exist_ok=True)
         destino_ruta = os.path.join(carpeta_destino, destino_nombre)
 
-        if pdf_metadata.es_pdf(self.ruta_archivo):
-            try:
-                pdf_metadata.escribir_pdf_con_titulo(self.ruta_archivo, destino_ruta, cod_preview)
-            except pdf_metadata.PdfMetadataError:
-                shutil.copy2(self.ruta_archivo, destino_ruta)
-        else:
-            # Aplica para docx y cualquier otro archivo: solo cambia el nombre
-            shutil.copy2(self.ruta_archivo, destino_ruta)
-        
         # Si es un PDF, se reescribe con el Título interno = COD; para
         # cualquier otro tipo de archivo (o si falla la reescritura) se
         # copia tal cual, sin modificar metadatos.

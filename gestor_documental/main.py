@@ -231,7 +231,7 @@ def registrar_nuevo_documento():
     # --- Previsualización del secuencial / código antes de confirmar ---
     secuencial_preview = db.generar_secuencial(
         unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-        tipo_documento, anio,
+        tipo_documento, anio, mes,
     )
     estado_preview = db.generar_version_estado(
         unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
