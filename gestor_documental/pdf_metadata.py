@@ -13,7 +13,6 @@ from datetime import datetime
 
 try:
     from pypdf import PdfReader, PdfWriter
-    from pypdf.errors import PdfReadError
     PYPDF_DISPONIBLE = True
 except ImportError:
     PYPDF_DISPONIBLE = False
@@ -54,11 +53,8 @@ def extraer_metadatos_pdf(ruta_archivo):
     try:
         reader = PdfReader(ruta_archivo)
 
-        if reader.is_encrypted:
-            try:
-                reader.decrypt("")  # intenta abrir si no tiene contraseña real
-            except Exception:
-                return resultado  # cifrado con contraseña: no se puede leer
+        if reader.is_encrypted and not _desencriptar_sin_clave(reader):
+            return resultado  # cifrado con contraseña: no se puede leer
 
         resultado["num_paginas"] = len(reader.pages)
 
@@ -68,10 +64,13 @@ def extraer_metadatos_pdf(ruta_archivo):
             resultado["autor"] = _limpiar(meta.author)
             resultado["asunto"] = _limpiar(meta.subject)
             resultado["palabras_clave"] = _limpiar(meta.get("/Keywords"))
-            if meta.creation_date:
-                # normalizar a datetime "naive" (sin zona horaria) para
-                # poder compararlo/formatearlo igual que el resto del sistema
-                resultado["fecha_creacion"] = meta.creation_date.replace(tzinfo=None)
+            try:
+                if meta.creation_date:
+                    # normalizar a datetime "naive" (sin zona horaria) para
+                    # poder compararlo/formatearlo igual que el resto del sistema
+                    resultado["fecha_creacion"] = meta.creation_date.replace(tzinfo=None)
+            except Exception:
+                pass  # fecha mal formada en el PDF: se ignora solo ese dato
 
         if reader.pages:
             try:
@@ -80,12 +79,24 @@ def extraer_metadatos_pdf(ruta_archivo):
             except Exception:
                 pass
 
-    except (PdfReadError, Exception):
+    except Exception:
         # PDF corrupto, cifrado sin poder abrirse, u otro problema de
         # lectura: se devuelve lo que se haya podido recuperar hasta aquí.
         pass
 
     return resultado
+
+
+def _desencriptar_sin_clave(reader):
+    """Intenta abrir un PDF cifrado con contraseña vacía (los que solo tienen
+    restricciones de permisos, sin contraseña real de apertura). Devuelve
+    True si quedó legible. pypdf NO lanza excepción con una clave incorrecta:
+    devuelve 0 (NOT_DECRYPTED); por eso hay que revisar el resultado (antes
+    se continuaba y fallaba después con "File has not been decrypted")."""
+    try:
+        return bool(reader.decrypt(""))
+    except Exception:
+        return False
 
 
 def _limpiar(valor):
@@ -133,15 +144,18 @@ def escribir_pdf_con_titulo(ruta_origen, ruta_destino, codigo):
     try:
         reader = PdfReader(ruta_origen)
 
-        if reader.is_encrypted:
-            try:
-                reader.decrypt("")
-            except Exception:
-                raise PdfMetadataError("El PDF está protegido con contraseña y no se puede modificar.")
+        if reader.is_encrypted and not _desencriptar_sin_clave(reader):
+            raise PdfMetadataError("El PDF está protegido con contraseña y no se puede modificar.")
 
-        writer = PdfWriter()
-        for pagina in reader.pages:
-            writer.add_page(pagina)
+        # Se clona el documento completo (no solo las páginas) para conservar
+        # marcadores/índice, campos de formulario, adjuntos y destinos con
+        # nombre. Copiar página por página los descartaba.
+        try:
+            writer = PdfWriter(clone_from=reader)
+        except TypeError:  # versiones antiguas de pypdf sin 'clone_from'
+            writer = PdfWriter()
+            for pagina in reader.pages:
+                writer.add_page(pagina)
 
         metadatos_nuevos = dict(reader.metadata or {})
         # El título anterior se descarta por completo: el metadato /Title
@@ -157,6 +171,7 @@ def escribir_pdf_con_titulo(ruta_origen, ruta_destino, codigo):
         raise
     except Exception as e:
         raise PdfMetadataError(f"No se pudo reescribir el PDF: {e}")
+
 
 def es_docx(ruta_archivo):
     return ruta_archivo.lower().endswith(".docx")

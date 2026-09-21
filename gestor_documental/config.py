@@ -34,8 +34,9 @@ CAMPOS_CODIGO = [
     "disciplina", "tipo_documento", "anio", "mes", "secuencial", "estado",
 ]
 
-# Campos (sin año/mes/secuencial/estado) que definen el "grupo" documental
-# sobre el cual se calcula el siguiente secuencial disponible.
+# Campos que, junto con AÑO y MES, definen el grupo sobre el cual se calcula
+# el siguiente secuencial de un documento NUEVO (se reinicia a 001 cada mes y
+# para cada tipo de documento; ver db.generar_secuencial).
 CAMPOS_AGRUPACION_SECUENCIAL = [
     "unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
     "disciplina", "tipo_documento",
@@ -73,7 +74,7 @@ CATALOGOS_SEMILLA = {
     "departamento": [
         ("EEE", "Estudios Energéticos"),
         ("PEX", "Proyectos de Expansión"),
-        ("PRE", "Prospección de Recursos "),
+        ("PRE", "Prospección de Recursos"),
     ],
     "tipo_proyecto": [
         ("MUL", "Multipropósito"),
@@ -81,8 +82,8 @@ CATALOGOS_SEMILLA = {
         ("TER", "Termoeléctrico"),
         ("TRA", "Transmisión"),
         ("DIS", "Distribución"),
-        ("GEO", "Geotermica"),
-        ("EOL", "Eolica"),
+        ("GEO", "Geotérmica"),
+        ("EOL", "Eólica"),
         ("FVT", "Fotovoltaica"),
         ("BIO", "Biomasa"),
         ("NCL", "Nuclear"),
@@ -104,7 +105,7 @@ CATALOGOS_SEMILLA = {
         ("013", "Villonaco I"),
         ("014", "Villonaco II"),
         ("015", "Abitagua"),
-        ("016", "Chontal "),
+        ("016", "Chontal"),
         ("017", "Angamarca Sinde"),
         ("018", "Cardenillo"),
         ("019", "Merced de Jondachi"),
@@ -116,31 +117,31 @@ CATALOGOS_SEMILLA = {
         ("PR", "Prospecto"),
         ("PE", "Perfil"),
         ("PF", "Prefactibilidad"),
-        ("FA", "Factivilidad"),
+        ("FA", "Factibilidad"),
         ("DD", "Diseño definitivo"),
-        ("CT", "Contratacion"),
-        ("EJ", "Ejecucion"),
+        ("CT", "Contratación"),
+        ("EJ", "Ejecución"),
         ("PM", "Puesta en marcha"),
         ("CI", "Cierre"),
-        ("OP", "Operacion"),
+        ("OP", "Operación"),
         ("XE", "General"),
     ],
     "disciplina": [
-        ("GPO", "Gestión de proyecto"), 
+        ("GPO", "Gestión de proyecto"),
         ("CIV", "Civil"),
-        ("ELE", "Eléctrica"),    	 
+        ("ELE", "Eléctrica"),
         ("MEC", "Mecánica"),
-        ("INC", "Instrumentación y control"),	 
-        ("PRC", "Procesos"),     	 
-        ("GTC", "Geología"), 
-        ("AMB", "Ambiental"),     	 
-        ("SOC", "Social"),     	 
+        ("INC", "Instrumentación y control"),
+        ("PRC", "Procesos"),
+        ("GTC", "Geología"),
+        ("AMB", "Ambiental"),
+        ("SOC", "Social"),
         ("LEG", "Legal"),
         ("FIN", "Financiero"),
-        ("COM", "Comercial"), 
-        ("SSO", "Seguridad"), 
-        ("CAL", "Calidad"),     	 
-        ("GEN", "General"), 
+        ("COM", "Comercial"),
+        ("SSO", "Seguridad"),
+        ("CAL", "Calidad"),
+        ("GEN", "General"),
     ],
     "tipo_documento": [
         ("ACT", "Acta"),
@@ -151,8 +152,8 @@ CATALOGOS_SEMILLA = {
         ("PLA", "Plano"),
         ("AYM", "Ayuda de memoria"),
         ("MCA", "Memoria de cálculo"),
-        ("ETP", "Especificación técnica "),
-        ("TDR", "Términos de referencia "),
+        ("ETP", "Especificación técnica"),
+        ("TDR", "Términos de referencia"),
         ("MAP", "Mapas"),
         ("CTR", "Contrato"),
         ("PRE", "Presupuesto"),
@@ -165,9 +166,9 @@ CATALOGOS_SEMILLA = {
     ],
     "estado": [
         ("B", "Borrador"),
-        ("R", "Revision"),
+        ("R", "Revisión"),
         ("A", "Aprobado"),
-        ("B", "Aprobado para ejecucion"),
+        ("E", "Aprobado para ejecución"),
         ("O", "Obsoleto"),
         ("X", "Anulado"),
     ],
@@ -181,7 +182,7 @@ CATALOGOS_SEMILLA = {
         ("DI", "Datos Información"),
         ("IT", "Intangible"),
         ("PE", "Personal"),
-        
+
     ],
 }
 
@@ -191,10 +192,23 @@ MESES = [
     ("09", "Septiembre"), ("10", "Octubre"), ("11", "Noviembre"), ("12", "Diciembre"),
 ]
 
-# Palabras clave para sugerir automáticamente el TIPO DOCUMENTO a partir
-# del nombre del archivo que el usuario ingresa (heurística de apoyo, el
-# usuario siempre puede corregir la sugerencia).
+# Palabras clave para sugerir automáticamente el TIPO DOCUMENTO a partir del
+# nombre, título, asunto, palabras clave y texto inicial del archivo
+# (heurística de apoyo: el usuario siempre puede corregir la sugerencia).
+# - Cada palabra se busca al INICIO de una palabra del texto ("acta" no
+#   coincide con "impacta", pero sí con "actas" o "acta_reunion").
+# - Se recorre en este orden y gana la primera coincidencia: por eso las
+#   expresiones más específicas van primero ("memoria de cálculo" antes que
+#   "memo", que también coincidiría).
+# - Solo se sugiere un código que EXISTA en el catálogo tipo_documento
+#   (codigo_parser.sugerir_tipo_documento); PRU, MAN e INS no vienen en el
+#   catálogo semilla, pero si se agregan desde "Catálogos" empiezan a
+#   sugerirse solos.
 PALABRAS_CLAVE_TIPO_DOCUMENTO = {
+    "MCA": ["memoria de cálculo", "memoria de calculo", "memoria calculo"],
+    "AYM": ["ayuda de memoria", "ayuda memoria"],
+    "ETP": ["especificación técnica", "especificacion tecnica", "espec_tec"],
+    "TDR": ["términos de referencia", "terminos de referencia", "tdr"],
     "ACT": ["acta"],
     "INF": ["informe", "report"],
     "OFI": ["oficio"],
@@ -202,6 +216,15 @@ PALABRAS_CLAVE_TIPO_DOCUMENTO = {
     "PRU": ["prueba", "test"],
     "EST": ["estudio", "study"],
     "MAN": ["manual"],
-    "PLA": ["plano", "plan_", "layout"],
+    "PLA": ["plano", "layout"],
     "INS": ["instructivo"],
+    "MAP": ["mapa"],
+    "CTR": ["contrato"],
+    "PRE": ["presupuesto"],
+    "CRO": ["cronograma"],
+    "MTZ": ["matriz"],
+    "PRO": ["procedimiento"],
+    "PPT": ["presentación", "presentacion"],
+    "GUI": ["guía", "guia"],
+    "COR": ["correspondencia"],
 }

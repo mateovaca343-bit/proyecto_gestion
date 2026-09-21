@@ -12,18 +12,20 @@ Unidad, Área, Departamento, etc. desde cero: se detecta el código, se
 valida cada parte contra su catálogo correspondiente, y se devuelven
 listos los valores que sí son válidos para pre-seleccionarlos.
 
-El SECUENCIAL nunca se auto-completa: cada documento nuevo registrado
-siempre obtiene su propio secuencial (ver db.generar_secuencial), aunque
-se esté reincorporando un archivo que ya tenía código. Lo mismo aplica
-al número de versión dentro del ESTADO (p. ej. "A2"): solo se rescata y
-valida la letra ("A") contra el catálogo; el número se vuelve a calcular
-siempre al registrar (ver db.generar_version_estado).
+El SECUENCIAL nunca se copia como valor de un campo: lo decide db.py. Si el
+código detectado (sin su ESTADO, "cod_base") corresponde a un documento ya
+registrado, la interfaz puede ofrecer registrar el archivo como NUEVA VERSIÓN
+de ese documento (db.obtener_documento_base); en ese caso db hereda el
+secuencial del documento. Si no existe, se registra como documento nuevo con
+un secuencial nuevo. Lo mismo aplica al número de versión dentro del ESTADO
+(p. ej. "A2"): solo se rescata y valida la letra ("A") contra el catálogo; el
+número se calcula siempre al registrar (ver db.generar_version_estado).
 """
 
 import re
 
 import db
-from config import CAMPOS_CODIGO, MESES
+from config import CAMPOS_CODIGO, MESES, PALABRAS_CLAVE_TIPO_DOCUMENTO
 
 N_CAMPOS = len(CAMPOS_CODIGO)  # 12: unidad..estado, ver config.CAMPOS_CODIGO
 
@@ -39,11 +41,12 @@ _CAMPOS_CATALOGO = [
 # Un ESTADO detectado en un código existente: letra(s) + número de versión.
 _PATRON_ESTADO = re.compile(r"^([A-Za-z]+)(\d*)$")
 
-# Un token de código: letras y/o dígitos, sin espacios ni guiones internos.
-_TOKEN = r"[A-Za-z0-9]+"
-_PATRON_CODIGO = re.compile(
-    r"(?<![A-Za-z0-9])" + r"-".join([_TOKEN] * N_CAMPOS) + r"(?![A-Za-z0-9])"
-)
+# Una "corrida" es una secuencia de tokens alfanuméricos unidos por guiones
+# (p. ej. "Copia-MAT-DPE-...-A1"). El COD se busca con una ventana de
+# N_CAMPOS tokens deslizándose sobre cada corrida. Con una regex de 12
+# tokens fija, un prefijo o sufijo unido por guion ("Copia-MAT-...",
+# "2026-MAT-...") desplazaba toda la lectura y el COD real no se detectaba.
+_PATRON_CORRIDA = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
 
 # Para aceptar una detección como "código genuino" (y no una coincidencia
 # casual de 12 palabras separadas por guiones) exigimos que casi todos los
@@ -52,24 +55,17 @@ _PATRON_CODIGO = re.compile(
 _MAX_CAMPOS_CATALOGO_INVALIDOS = 1
 
 
-def _buscar_codigo_en_texto(*textos):
-    """Devuelve el primer texto con forma de COD encontrado entre los
-    textos dados (nombre de archivo, título, asunto, etc.), o None."""
+def _candidatos_en_texto(*textos):
+    """Genera, en orden de aparición, cada ventana de N_CAMPOS tokens
+    consecutivos (unidos por guion) que hay en los textos dados."""
     for texto in textos:
         if not texto:
             continue
-        match = _PATRON_CODIGO.search(str(texto))
-        if match:
-            return match.group(0)
-    return None
-
-
-def _descomponer_codigo(codigo):
-    """Divide un COD en sus partes, en el mismo orden que CAMPOS_CODIGO."""
-    partes = codigo.split("-")
-    if len(partes) != N_CAMPOS:
-        return None
-    return dict(zip(CAMPOS_CODIGO, partes))
+        for corrida in _PATRON_CORRIDA.findall(str(texto)):
+            tokens = corrida.split("-")
+            for i in range(len(tokens) - N_CAMPOS + 1):
+                ventana = tokens[i:i + N_CAMPOS]
+                yield "-".join(ventana), dict(zip(CAMPOS_CODIGO, ventana))
 
 
 def _validar_partes(partes):
@@ -129,6 +125,31 @@ def _validar_partes(partes):
     return validos, advertencias, n_catalogo_invalidos
 
 
+def sugerir_tipo_documento(*textos):
+    """
+    Sugiere un código de TIPO DOCUMENTO a partir de textos del archivo, dados
+    de MAYOR a MENOR prioridad (nombre de archivo, título, asunto, palabras
+    clave, texto de muestra): se usa la primera coincidencia del texto más
+    prioritario, para que una mención casual en el cuerpo ("adjunto el
+    oficio…") no le gane al nombre del archivo. Solo devuelve códigos que
+    existen en el catálogo; None si no hay coincidencia.
+    Ver config.PALABRAS_CLAVE_TIPO_DOCUMENTO.
+    """
+    validos = {cod for cod, _nombre in db.listar_catalogo("tipo_documento")}
+    for texto in textos:
+        if not texto:
+            continue
+        texto = str(texto).lower()
+        for codigo, palabras in PALABRAS_CLAVE_TIPO_DOCUMENTO.items():
+            if codigo not in validos:
+                continue
+            for palabra in palabras:
+                # la palabra debe empezar donde empieza una palabra del texto
+                if re.search(r"(?<![a-z0-9áéíóúñü])" + re.escape(palabra.lower()), texto):
+                    return codigo
+    return None
+
+
 def detectar_codigo_existente(*textos):
     """
     Busca un COD dentro de los textos dados (nombre de archivo, título,
@@ -138,34 +159,38 @@ def detectar_codigo_existente(*textos):
 
         {
             "codigo_detectado": "MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001-A1",
+            "cod_base": "MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001",  # sin ESTADO
             "campos": {"unidad": "MAT", "area": "DPE", ..., "anio": "26",
                        "mes": "08", "estado": "A"},   # sin 'secuencial'
             "advertencias": ["disciplina = 'XXX' (no existe en el catálogo)"],
         }
 
-    Devuelve None si no se encontró ningún patrón de código, o si lo que
-    se encontró no valida lo suficiente como para confiar en que sea un
-    COD real generado por este sistema (evita falsos positivos).
+    Si hay varios candidatos se elige el que tenga menos campos de catálogo
+    inválidos (el primero en caso de empate). Devuelve None si no se
+    encontró ningún patrón de código, o si lo que se encontró no valida lo
+    suficiente como para confiar en que sea un COD real generado por este
+    sistema (evita falsos positivos).
     """
-    codigo = _buscar_codigo_en_texto(*textos)
-    if not codigo:
+    mejor = None  # (n_invalidos, codigo, validos, advertencias)
+    for codigo, partes in _candidatos_en_texto(*textos):
+        validos, advertencias, n_invalidos = _validar_partes(partes)
+        if n_invalidos > _MAX_CAMPOS_CATALOGO_INVALIDOS:
+            # Demasiadas partes no coinciden con ningún catálogo:
+            # probablemente no es un código de este sistema.
+            continue
+        if mejor is None or n_invalidos < mejor[0]:
+            mejor = (n_invalidos, codigo, validos, advertencias)
+            if n_invalidos == 0:
+                break
+
+    if mejor is None:
         return None
 
-    partes = _descomponer_codigo(codigo)
-    if not partes:
-        return None
-
-    validos, advertencias, n_catalogo_invalidos = _validar_partes(partes)
-
-    if n_catalogo_invalidos > _MAX_CAMPOS_CATALOGO_INVALIDOS:
-        # Demasiadas partes no coinciden con ningún catálogo: probablemente
-        # no es un código de este sistema, sino una coincidencia casual.
-        return None
-
+    _n, codigo, validos, advertencias = mejor
     validos.pop("secuencial", None)
-
     return {
         "codigo_detectado": codigo,
+        "cod_base": "-".join(codigo.split("-")[:-1]).upper(),
         "campos": validos,
         "advertencias": advertencias,
     }

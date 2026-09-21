@@ -17,7 +17,6 @@ En Linux puede requerir instalar el paquete del sistema:
 """
 
 import os
-import shutil
 import subprocess
 import sys
 import tkinter as tk
@@ -29,7 +28,7 @@ import excel_matriz
 import pdf_metadata
 import codigo_parser
 import ajustes
-from config import MESES, STORAGE_DIR, PALABRAS_CLAVE_TIPO_DOCUMENTO
+from config import MESES, STORAGE_DIR
 
 COLOR_HEADER = "#1F4E78"
 COLOR_HEADER_TEXTO = "#FFFFFF"
@@ -90,8 +89,8 @@ class CatalogoCombo:
         self.combo.pack(side="left", fill="x", expand=True)
         self.combo.bind("<<ComboboxSelected>>", self._on_select)
 
-        boton_agregar = ttk.Button(subframe, text="+", width=3, command=self._agregar_valor)
-        boton_agregar.pack(side="left", padx=(4, 0))
+        self.boton_agregar = ttk.Button(subframe, text="+", width=3, command=self._agregar_valor)
+        self.boton_agregar.pack(side="left", padx=(4, 0))
 
         self.refrescar()
 
@@ -104,6 +103,12 @@ class CatalogoCombo:
         self.combo["values"] = [f"{cod} - {nombre}" for cod, nombre in opciones]
         if seleccionar_codigo:
             self.seleccionar_codigo(seleccionar_codigo)
+        elif self.var.get() and self.obtener_codigo() not in {cod for cod, _ in opciones}:
+            # El valor elegido fue eliminado del catálogo: no dejarlo
+            # seleccionado, o entraría al COD un código que ya no existe.
+            self.limpiar()
+            if self.on_change:
+                self.on_change()
 
     def _on_select(self, _evento=None):
         if self.on_change:
@@ -125,11 +130,22 @@ class CatalogoCombo:
     def limpiar(self):
         self.var.set("")
 
+    def set_habilitado(self, habilitado):
+        """Bloquea/desbloquea el campo (se bloquea al registrar una nueva
+        versión, cuyos datos se heredan del documento original)."""
+        self.combo.configure(state="readonly" if habilitado else "disabled")
+        self.boton_agregar.configure(state="normal" if habilitado else "disabled")
+
     def _agregar_valor(self):
         dialogo = tk.Toplevel(self.frame)
         dialogo.title(f"Agregar valor - {self.etiqueta_texto}")
         dialogo.resizable(False, False)
-        dialogo.grab_set()
+        dialogo.transient(self.frame.winfo_toplevel())
+        try:
+            dialogo.wait_visibility()  # en Linux, grab_set() sobre una ventana aún no visible falla
+            dialogo.grab_set()
+        except tk.TclError:
+            pass
 
         ttk.Label(dialogo, text="Código (ej. XYZ):").grid(row=0, column=0, sticky="w", padx=8, pady=(10, 2))
         entrada_codigo = ttk.Entry(dialogo, width=25)
@@ -146,7 +162,12 @@ class CatalogoCombo:
             if not codigo or not nombre:
                 messagebox.showwarning("Datos incompletos", "Ingrese código y nombre.", parent=dialogo)
                 return
-            if db.agregar_valor_catalogo(self.tipo, codigo, nombre):
+            try:
+                agregado = db.agregar_valor_catalogo(self.tipo, codigo, nombre)
+            except ValueError as e:
+                messagebox.showwarning("Código no válido", str(e), parent=dialogo)
+                return
+            if agregado:
                 self.refrescar(seleccionar_codigo=codigo)
                 if self.on_change:
                     self.on_change()
@@ -205,6 +226,26 @@ class GestorDocumentalApp(tk.Tk):
 
         self._refrescar_documentos()
 
+    def report_callback_exception(self, exc, val, tb):
+        """Tkinter, por defecto, solo imprime en consola los errores dentro
+        de un botón/evento; con la app abierta desde un acceso directo el
+        usuario no veía nada. Ahora se muestra un aviso."""
+        import traceback
+        traceback.print_exception(exc, val, tb)
+        messagebox.showerror("Error inesperado", f"{exc.__name__}: {val}")
+
+    def _exportar_matriz_seguro(self):
+        """Exporta la matriz Excel; si falla (p. ej. está abierta en Excel)
+        avisa en vez de dejar el error sin mostrar. Devuelve la ruta o None."""
+        try:
+            return excel_matriz.exportar_matriz()
+        except Exception as e:
+            messagebox.showwarning(
+                "Matriz Excel no actualizada",
+                f"No se pudo actualizar la matriz Excel:\n{e}\n\n"
+                "Si está abierta en Excel, ciérrela y use \"Exportar / Actualizar matriz Excel\".")
+            return None
+
     # ----------------------------------------------------------------
     # TAB 1: Registrar documento
     # ----------------------------------------------------------------
@@ -257,26 +298,33 @@ class GestorDocumentalApp(tk.Tk):
             canvas.itemconfig(id_ventana, width=evento.width)
         canvas.bind("<Configure>", _ajustar_ancho_contenido)
 
-        # Scroll con la rueda del mouse, solo mientras el cursor está
-        # sobre este formulario (para no interferir con otras pestañas).
+        # Scroll con la rueda del mouse, solo si el cursor está sobre este
+        # formulario (para no interferir con otras pestañas). Antes se
+        # activaba con <Enter>/<Leave> del canvas, pero como el formulario
+        # (contenedor) cubre todo el canvas, en cuanto el cursor entraba a
+        # un campo el canvas recibía <Leave> y la rueda dejaba de funcionar.
+        def _cursor_sobre_formulario(evento):
+            try:
+                widget = self.winfo_containing(evento.x_root, evento.y_root)
+            except (KeyError, tk.TclError):  # p. ej. lista desplegable de un Combobox
+                return False
+            while widget is not None:
+                if widget is area_scroll:
+                    return True
+                widget = widget.master
+            return False
+
         def _en_rueda_mouse(evento):
+            if not _cursor_sobre_formulario(evento):
+                return
             if getattr(evento, "num", None) == 5 or getattr(evento, "delta", 0) < 0:
                 canvas.yview_scroll(1, "units")
             else:
                 canvas.yview_scroll(-1, "units")
 
-        def _activar_scroll_mouse(_evento=None):
-            canvas.bind_all("<MouseWheel>", _en_rueda_mouse)
-            canvas.bind_all("<Button-4>", _en_rueda_mouse)
-            canvas.bind_all("<Button-5>", _en_rueda_mouse)
-
-        def _desactivar_scroll_mouse(_evento=None):
-            canvas.unbind_all("<MouseWheel>")
-            canvas.unbind_all("<Button-4>")
-            canvas.unbind_all("<Button-5>")
-
-        canvas.bind("<Enter>", _activar_scroll_mouse)
-        canvas.bind("<Leave>", _desactivar_scroll_mouse)
+        self.bind_all("<MouseWheel>", _en_rueda_mouse, add="+")
+        self.bind_all("<Button-4>", _en_rueda_mouse, add="+")
+        self.bind_all("<Button-5>", _en_rueda_mouse, add="+")
 
         # --- Selección de archivo y carpeta destino ---
         frame_archivo = ttk.LabelFrame(contenedor, text="1. Archivo a incorporar y carpeta destino", padding=8)
@@ -307,12 +355,40 @@ class GestorDocumentalApp(tk.Tk):
         frame_catalogos = ttk.LabelFrame(contenedor, text="2. Datos documentales", padding=8)
         frame_catalogos.pack(fill="x", pady=(0, 8))
 
-        self.combos = {}
+        # --- ¿Documento nuevo o nueva versión de uno existente? ---
+        # Un documento nuevo recibe un secuencial nuevo; una nueva versión
+        # hereda del original (unidad…tipo documento, año, mes y secuencial)
+        # y solo cambia el ESTADO. El programa no puede deducirlo solo.
+        self.var_modo = tk.StringVar(value="nuevo")
+        self.var_filtro_version = tk.StringVar()
+        self.var_version_sel = tk.StringVar()
+        self._versiones = []
+        self._ultimo_filtro = ""
+
         columnas = 4
+        frame_modo = ttk.Frame(frame_catalogos)
+        frame_modo.grid(row=0, column=0, columnspan=columnas, sticky="ew", padx=6, pady=(0, 8))
+        ttk.Radiobutton(frame_modo, text="Documento nuevo (recibe un secuencial nuevo)",
+                        variable=self.var_modo, value="nuevo", command=self._al_cambiar_modo).pack(anchor="w")
+        ttk.Radiobutton(frame_modo, text="Nueva versión de un documento existente (mantiene su secuencial)",
+                        variable=self.var_modo, value="version", command=self._al_cambiar_modo).pack(anchor="w")
+        fila_version = ttk.Frame(frame_modo)
+        fila_version.pack(fill="x", padx=(24, 0), pady=(2, 0))
+        ttk.Label(fila_version, text="Buscar:").pack(side="left")
+        self.entrada_filtro_version = ttk.Entry(fila_version, textvariable=self.var_filtro_version,
+                                                width=18, state="disabled")
+        self.entrada_filtro_version.pack(side="left", padx=(4, 8))
+        self.entrada_filtro_version.bind("<KeyRelease>", lambda _e: self._al_teclear_filtro_version())
+        self.combo_version = ttk.Combobox(fila_version, textvariable=self.var_version_sel,
+                                          state="disabled", width=60)
+        self.combo_version.pack(side="left", fill="x", expand=True)
+        self.combo_version.bind("<<ComboboxSelected>>", lambda _e: self._cambiar_modo())
+
+        self.combos = {}
         for i, (tipo, etiqueta) in enumerate(CATALOGOS_FORM):
             fila, col = divmod(i, columnas)
             combo = CatalogoCombo(frame_catalogos, tipo, etiqueta, on_change=self._actualizar_preview_codigo)
-            combo.grid(row=fila, column=col, sticky="ew", padx=6, pady=4)
+            combo.grid(row=fila + 1, column=col, sticky="ew", padx=6, pady=4)
             self.combos[tipo] = combo
         for c in range(columnas):
             frame_catalogos.columnconfigure(c, weight=1)
@@ -326,6 +402,7 @@ class GestorDocumentalApp(tk.Tk):
         entrada_anio = ttk.Entry(frame_fecha, textvariable=self.var_anio, width=8)
         entrada_anio.grid(row=1, column=0, sticky="w", padx=(0, 12))
         entrada_anio.bind("<KeyRelease>", lambda _e: self._actualizar_preview_codigo())
+        self.entrada_anio = entrada_anio
 
         ttk.Label(frame_fecha, text="Mes:").grid(row=0, column=1, sticky="w")
         self.var_mes = tk.StringVar()
@@ -362,6 +439,82 @@ class GestorDocumentalApp(tk.Tk):
         self.texto_observacion.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(0, 4))
         frame_meta.columnconfigure(0, weight=1)
         frame_meta.columnconfigure(1, weight=1)
+
+    # ----------------------------------------------------------------
+    # Documento nuevo / nueva versión
+    # ----------------------------------------------------------------
+    def _doc_base_seleccionado(self):
+        """Documento elegido para la nueva versión (dict de
+        db.listar_documentos_base), o None si el modo es 'nuevo' o aún no
+        se eligió ninguno."""
+        if self.var_modo.get() != "version":
+            return None
+        i = self.combo_version.current()
+        if 0 <= i < len(self._versiones):
+            return self._versiones[i]
+        return None
+
+    def _mes_actual(self):
+        doc = self._doc_base_seleccionado()
+        if doc:
+            return doc["mes"]
+        return self.var_mes.get().split(" - ", 1)[0] if self.var_mes.get() else ""
+
+    def _refrescar_lista_versiones(self, seleccionar_cod_base=None):
+        filtro = self.var_filtro_version.get().strip()
+        self._ultimo_filtro = filtro
+        docs = db.listar_documentos_base(filtro or None)
+        self._versiones = docs
+        self.combo_version["values"] = [
+            f"{d['cod_base']}  [{d['estado']}]  {(d['observacion'] or '')[:40]}" for d in docs]
+        self.var_version_sel.set("")
+        if seleccionar_cod_base:
+            for i, d in enumerate(docs):
+                if d["cod_base"].upper() == seleccionar_cod_base.upper():
+                    self.combo_version.current(i)
+                    break
+        self._cambiar_modo()
+
+    def _al_teclear_filtro_version(self):
+        if self.var_filtro_version.get().strip() != self._ultimo_filtro:
+            self._refrescar_lista_versiones()
+
+    def _al_cambiar_modo(self):
+        if self.var_modo.get() == "version":
+            self._refrescar_lista_versiones()  # (llama a _cambiar_modo)
+        else:
+            self._cambiar_modo()
+
+    def _cambiar_modo(self):
+        """Habilita o bloquea los campos según el modo. En una nueva versión,
+        unidad…tipo documento, año y mes se toman del documento elegido y no
+        se pueden modificar."""
+        version = self.var_modo.get() == "version"
+        self.combo_version.configure(state="readonly" if version else "disabled")
+        self.entrada_filtro_version.configure(state="normal" if version else "disabled")
+
+        doc = self._doc_base_seleccionado()
+        if doc:
+            for tipo in ("unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
+                         "disciplina", "tipo_documento"):
+                self.combos[tipo].seleccionar_codigo(doc[tipo])
+            # clasificación y tipo AI no son parte del COD: solo se sugieren
+            self.combos["clasificacion"].seleccionar_codigo(doc["clasificacion"])
+            self.combos["tipo_ai"].seleccionar_codigo(doc["tipo_ai"])
+            self.var_anio.set(doc["anio"])
+            for cod, nombre in MESES:
+                if cod == doc["mes"]:
+                    self.var_mes.set(f"{cod} - {nombre}")
+                    break
+
+        bloquear = doc is not None
+        for tipo in ("unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
+                     "disciplina", "tipo_documento"):
+            self.combos[tipo].set_habilitado(not bloquear)
+        self.entrada_anio.configure(state="disabled" if bloquear else "normal")
+        self.combo_mes.configure(state="disabled" if bloquear else "readonly")
+
+        self._actualizar_preview_codigo()
 
     def _elegir_archivo(self):
         ruta = filedialog.askopenfilename(title="Seleccionar archivo a incorporar")
@@ -420,17 +573,26 @@ class GestorDocumentalApp(tk.Tk):
         # nombre o el Título interno del PDF ya trae el código
         # completo), se usan esos valores para pre-seleccionar los
         # campos directamente, con prioridad sobre cualquier heurística.
-        # El secuencial NUNCA se reutiliza: siempre se genera uno nuevo.
+        # El secuencial y la versión del estado NUNCA se toman del código
+        # detectado: los calcula siempre db.py según sus reglas.
         deteccion = codigo_parser.detectar_codigo_existente(
             nombre_original, metadatos["titulo"], metadatos["asunto"],
             metadatos["palabras_clave"], metadatos["texto_muestra"],
         )
         campos_detectados = deteccion["campos"] if deteccion else {}
+        # ¿Ese código (sin ESTADO) es de un documento ya registrado?
+        doc_sugerido = db.obtener_documento_base(deteccion["cod_base"]) if deteccion else None
 
         if deteccion:
             lineas.append("")
             lineas.append(f"✔ Código ya existente detectado: {deteccion['codigo_detectado']}")
             lineas.append("  Se pre-seleccionaron los campos que coinciden con los catálogos.")
+            if doc_sugerido:
+                lineas.append("  Corresponde a un documento ya registrado: se preseleccionó "
+                              "\"Nueva versión\" de ese documento (puede cambiarlo).")
+            else:
+                lineas.append("  No hay un documento registrado con ese código: se registrará "
+                              "como documento nuevo.")
             if deteccion["advertencias"]:
                 lineas.append("  Aviso: no se pudieron validar (se ignoran):")
                 for adv in deteccion["advertencias"]:
@@ -462,12 +624,10 @@ class GestorDocumentalApp(tk.Tk):
         # Si NO se detectó tipo de documento desde un código, se usa la
         # heurística por palabras clave del nombre/contenido del archivo.
         if "tipo_documento" not in campos_detectados:
-            texto_busqueda = pdf_metadata.texto_para_busqueda_de_tipo(metadatos, nombre_original)
-            tipo_sugerido = None
-            for codigo, palabras in PALABRAS_CLAVE_TIPO_DOCUMENTO.items():
-                if any(p in texto_busqueda for p in palabras):
-                    tipo_sugerido = codigo
-                    break
+            tipo_sugerido = codigo_parser.sugerir_tipo_documento(
+                nombre_original, metadatos["titulo"], metadatos["asunto"],
+                metadatos["palabras_clave"], metadatos["texto_muestra"],
+            )
             if tipo_sugerido:
                 self.combos["tipo_documento"].seleccionar_codigo(tipo_sugerido)
 
@@ -486,12 +646,23 @@ class GestorDocumentalApp(tk.Tk):
             self.texto_observacion.delete("1.0", "end")
             self.texto_observacion.insert("1.0", observacion_sugerida)
 
-        self._actualizar_preview_codigo()
+        # Modo: si el archivo trae el código de un documento ya registrado se
+        # sugiere "nueva versión" de ese documento; si no, documento nuevo.
+        if doc_sugerido:
+            self.var_modo.set("version")
+            self.var_filtro_version.set("")
+            self._refrescar_lista_versiones(seleccionar_cod_base=doc_sugerido["cod_base"])
+        else:
+            self.var_modo.set("nuevo")
+            self._cambiar_modo()
 
     def _campos_grupo_completos(self):
         """Códigos de los campos que definen el grupo/secuencial, o None si falta alguno."""
         claves = ["unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase", "disciplina",
                   "tipo_documento"]
+        doc = self._doc_base_seleccionado()
+        if doc:  # nueva versión: los datos salen del documento original
+            return {k: doc[k] for k in claves + ["anio"]}
         valores = {}
         for clave in claves:
             codigo = self.combos[clave].obtener_codigo()
@@ -499,14 +670,21 @@ class GestorDocumentalApp(tk.Tk):
                 return None
             valores[clave] = codigo
         anio = self.var_anio.get().strip()
-        if not anio:
+        if not (anio.isdigit() and len(anio) <= 2):
             return None
-        valores["anio"] = anio.zfill(2)[-2:]
+        valores["anio"] = anio.zfill(2)
         return valores
 
     def _actualizar_preview_codigo(self):
+        doc = self._doc_base_seleccionado()
+        if self.var_modo.get() == "version" and doc is None:
+            self.var_secuencial_preview.set("---")
+            self.var_estado_preview.set("---")
+            self.var_codigo_preview.set("(seleccione el documento)")
+            return
+
         valores = self._campos_grupo_completos()
-        mes = self.var_mes.get().split(" - ", 1)[0] if self.var_mes.get() else ""
+        mes = self._mes_actual()
         estado = self.combos["estado"].obtener_codigo()
 
         if not valores or not mes or not estado:
@@ -515,38 +693,40 @@ class GestorDocumentalApp(tk.Tk):
             self.var_codigo_preview.set("(complete los campos)")
             return
 
-        secuencial = db.generar_secuencial(
-            valores["unidad"], valores["area"], valores["departamento"], valores["tipo_proyecto"],
-            valores["proyecto"], valores["fase"], valores["disciplina"], valores["tipo_documento"],
-            valores["anio"], mes,
-        )
-        estado_version = db.generar_version_estado(
-            valores["unidad"], valores["area"], valores["departamento"], valores["tipo_proyecto"],
-            valores["proyecto"], valores["fase"], valores["disciplina"], valores["tipo_documento"],
-            valores["anio"], estado,
-        )
-        cod = db.construir_codigo(
-            valores["unidad"], valores["area"], valores["departamento"], valores["tipo_proyecto"],
-            valores["proyecto"], valores["fase"], valores["disciplina"], valores["tipo_documento"],
-            valores["anio"], mes, secuencial, estado_version,
-        )
-        self.var_secuencial_preview.set(secuencial)
-        self.var_estado_preview.set(estado_version)
-        self.var_codigo_preview.set(cod)
+        datos = dict(valores, mes=mes, estado=estado)
+        if doc:
+            datos["version_de"] = doc["cod"]
+        try:
+            preview = db.previsualizar_codigo(datos)
+        except ValueError as e:
+            self.var_secuencial_preview.set("---")
+            self.var_estado_preview.set("---")
+            self.var_codigo_preview.set(f"({e})")
+            return
+        self.var_secuencial_preview.set(preview["secuencial"])
+        self.var_estado_preview.set(preview["estado"])
+        self.var_codigo_preview.set(preview["cod"])
 
     def _registrar_documento(self):
         if not self.ruta_archivo or not os.path.isfile(self.ruta_archivo):
             messagebox.showwarning("Falta el archivo", "Seleccione primero el archivo a incorporar.")
             return
 
+        doc_base = self._doc_base_seleccionado()
+        if self.var_modo.get() == "version" and doc_base is None:
+            messagebox.showwarning("Falta el documento",
+                                    "Elija el documento del que esta es una nueva versión, "
+                                    "o cambie a \"Documento nuevo\".")
+            return
+
         valores = self._campos_grupo_completos()
         if not valores:
             messagebox.showwarning("Datos incompletos",
                                     "Complete Unidad, Área, Departamento, Tipo de Proyecto, Proyecto, "
-                                    "Fase, Disciplina, Tipo Documento y Año.")
+                                    "Fase, Disciplina, Tipo Documento y Año (solo números, 2 dígitos).")
             return
 
-        mes = self.var_mes.get().split(" - ", 1)[0] if self.var_mes.get() else ""
+        mes = self._mes_actual()
         estado = self.combos["estado"].obtener_codigo()
         clasificacion = self.combos["clasificacion"].obtener_codigo()
         tipo_ai = self.combos["tipo_ai"].obtener_codigo()
@@ -565,48 +745,41 @@ class GestorDocumentalApp(tk.Tk):
             return
 
         nombre_original = os.path.basename(self.ruta_archivo)
-        extension = os.path.splitext(nombre_original)[1]
-        destino_nombre = f"{cod_preview}{extension}"
         carpeta_destino = self.var_carpeta_destino.get() or STORAGE_DIR
-        os.makedirs(carpeta_destino, exist_ok=True)
-        destino_ruta = os.path.join(carpeta_destino, destino_nombre)
 
-        # Si es un PDF, se reescribe con el Título interno = COD; para
-        # cualquier otro tipo de archivo (o si falla la reescritura) se
-        # copia tal cual, sin modificar metadatos.
-        try:
-            if pdf_metadata.es_pdf(self.ruta_archivo):
-                try:
-                    pdf_metadata.escribir_pdf_con_titulo(self.ruta_archivo, destino_ruta, cod_preview)
-                except pdf_metadata.PdfMetadataError:
-                    shutil.copy2(self.ruta_archivo, destino_ruta)
-            else:
-                shutil.copy2(self.ruta_archivo, destino_ruta)
-        except OSError as e:
-            messagebox.showerror("Error al guardar el archivo", str(e))
-            return
-
+        # El archivo (y, si es PDF, su Título interno = COD) se guarda desde
+        # db.py con nombre temporal y solo pasa al nombre final cuando el
+        # registro en la base fue exitoso; así nunca se pisa ni se borra el
+        # archivo de otro documento ya registrado.
         datos = dict(
             unidad=valores["unidad"], area=valores["area"], departamento=valores["departamento"],
             tipo_proyecto=valores["tipo_proyecto"], proyecto=valores["proyecto"], fase=valores["fase"],
             disciplina=valores["disciplina"], tipo_documento=valores["tipo_documento"], anio=valores["anio"],
             mes=mes, estado=estado, clasificacion=clasificacion, tipo_ai=tipo_ai, solicitante=solicitante,
-            fecha=fecha, observacion=observacion, ruta_archivo=destino_ruta, nombre_original=nombre_original,
+            fecha=fecha, observacion=observacion, nombre_original=nombre_original,
+            version_de=doc_base["cod"] if doc_base else None,
         )
 
         try:
-            cod_final = db.registrar_documento(datos)
+            resultado = db.registrar_documento_con_archivo(datos, self.ruta_archivo, carpeta_destino)
         except ValueError as e:
-            os.remove(destino_ruta)
             messagebox.showerror("No se pudo registrar", str(e))
             return
+        except OSError as e:
+            messagebox.showerror("Error al guardar el archivo", str(e))
+            return
 
-        excel_matriz.exportar_matriz()
+        matriz_ok = self._exportar_matriz_seguro() is not None
         self._refrescar_documentos()
-        messagebox.showinfo("Documento registrado",
-                             f"Código generado: {cod_final}\n\n"
-                             f"Archivo guardado en:\n{destino_ruta}\n\n"
-                             f"La matriz Excel fue actualizada.")
+
+        mensaje = (f"Código generado: {resultado['cod']}\n\n"
+                   f"Archivo guardado en:\n{resultado['ruta_archivo']}\n\n")
+        if resultado["titulo_pdf_actualizado"] is False:
+            mensaje += "Aviso: no se pudo actualizar el título interno del PDF; se copió sin modificar.\n\n"
+        if resultado["aviso"]:
+            mensaje += f"Aviso: {resultado['aviso']}\n\n"
+        mensaje += "La matriz Excel fue actualizada." if matriz_ok else "La matriz Excel NO se pudo actualizar."
+        messagebox.showinfo("Documento registrado", mensaje)
         self._limpiar_formulario()
 
     def _limpiar_formulario(self):
@@ -623,6 +796,12 @@ class GestorDocumentalApp(tk.Tk):
         self.var_solicitante.set("")
         self.var_fecha.set("")
         self.texto_observacion.delete("1.0", "end")
+        self.var_modo.set("nuevo")
+        self.var_filtro_version.set("")
+        self.var_version_sel.set("")
+        self._versiones = []
+        self._ultimo_filtro = ""
+        self._cambiar_modo()  # desbloquea los campos y vuelve a calcular la vista previa
         self.var_secuencial_preview.set("---")
         self.var_estado_preview.set("---")
         self.var_codigo_preview.set("(complete los campos)")
@@ -715,11 +894,11 @@ class GestorDocumentalApp(tk.Tk):
         ajustes.guardar_carpeta_excel(carpeta)
         # si ya existía una matriz en la carpeta anterior, se conserva ahí; se
         # genera (o actualiza) una nueva en la carpeta recién elegida
-        excel_matriz.exportar_matriz()
+        self._exportar_matriz_seguro()
 
     def _exportar_matriz_y_abrir(self):
-        ruta = excel_matriz.exportar_matriz()
-        if messagebox.askyesno("Matriz actualizada", f"Matriz exportada en:\n{ruta}\n\n¿Abrirla ahora?"):
+        ruta = self._exportar_matriz_seguro()
+        if ruta and messagebox.askyesno("Matriz actualizada", f"Matriz exportada en:\n{ruta}\n\n¿Abrirla ahora?"):
             abrir_en_explorador(ruta)
 
     def _eliminar_documento_seleccionado(self):
@@ -749,7 +928,7 @@ class GestorDocumentalApp(tk.Tk):
                     f"El registro se borró de la base de datos, pero no se pudo eliminar "
                     f"el archivo del repositorio:\n{ruta_archivo}\n\n{e}")
 
-        excel_matriz.exportar_matriz()
+        self._exportar_matriz_seguro()
         self._refrescar_documentos()
         messagebox.showinfo("Documento eliminado", f"Se eliminó el documento {cod}.")
 
@@ -820,7 +999,12 @@ class GestorDocumentalApp(tk.Tk):
         if not codigo or not nombre:
             messagebox.showwarning("Datos incompletos", "Ingrese código y nombre.")
             return
-        if db.agregar_valor_catalogo(tipo, codigo, nombre):
+        try:
+            agregado = db.agregar_valor_catalogo(tipo, codigo, nombre)
+        except ValueError as e:
+            messagebox.showwarning("Código no válido", str(e))
+            return
+        if agregado:
             self.var_nuevo_codigo.set("")
             self.var_nuevo_nombre.set("")
             self._refrescar_lista_catalogo()

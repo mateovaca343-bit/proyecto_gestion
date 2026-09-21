@@ -44,6 +44,7 @@ def exportar_matriz(path=None):
     por defecto del proyecto.
     """
     path = path or ajustes.cargar_ruta_excel()
+    path = os.path.abspath(path)  # una ruta sin carpeta ("matriz.xlsx") hacía fallar makedirs('')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     documentos = listar_documentos()
 
@@ -96,18 +97,22 @@ def exportar_matriz(path=None):
 
     # TABLA NATIVA DE EXCEL: filtros desplegables + bandas alternadas
     # El rango de la tabla cubre desde los encabezados (fila 3) hasta la
-    # última fila con datos. Si no hay documentos aún, la tabla solo cubre
-    # la fila de encabezados.
-    rango_tabla = f"A{FILA_ENCABEZADOS}:{ultima_col_letra}{fila_actual}"
-    tabla = Table(displayName="MatrizDocumental", ref=rango_tabla)
-    tabla.tableStyleInfo = TableStyleInfo(
-        name="TableStyleMedium2",
-        showFirstColumn=False,
-        showLastColumn=False,
-        showRowStripes=True,
-        showColumnStripes=False,
-    )
-    ws.add_table(tabla)
+    # última fila con datos. Una tabla de Excel necesita al menos UNA fila de
+    # datos: con solo la fila de encabezados (por ejemplo, tras eliminar el
+    # último documento) Excel marca el archivo como dañado y ofrece
+    # "repararlo". Por eso, sin documentos no se agrega la tabla; reaparece
+    # sola en cuanto se registra el primero.
+    if documentos:
+        rango_tabla = f"A{FILA_ENCABEZADOS}:{ultima_col_letra}{fila_actual}"
+        tabla = Table(displayName="MatrizDocumental", ref=rango_tabla)
+        tabla.tableStyleInfo = TableStyleInfo(
+            name="TableStyleMedium2",
+            showFirstColumn=False,
+            showLastColumn=False,
+            showRowStripes=True,
+            showColumnStripes=False,
+        )
+        ws.add_table(tabla)
 
     # ANCHO DE COLUMNAS
     anchos_por_nombre = {

@@ -12,13 +12,13 @@ TIPO_DOCUMENTO-AÑO-MES-SECUENCIAL-ESTADO
 Ejemplo: MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001-A1
 
 Flujo principal:
-Seleccionar archivo -> Seleccionar datos documentales -> Obtener año y mes
--> Determinar combinación -> Generar nuevo secuencial -> Construir código
--> Registrar documento
+Seleccionar archivo -> ¿Documento nuevo o nueva versión de uno existente?
+-> Seleccionar datos documentales (una nueva versión los hereda del original)
+-> Secuencial (nuevo, o el del documento original si es una nueva versión)
+-> Construir código -> Registrar documento
 """
 
 import os
-import shutil
 from datetime import datetime
 
 import db
@@ -26,7 +26,7 @@ import excel_matriz
 import pdf_metadata
 import codigo_parser
 import ajustes
-from config import MESES, PALABRAS_CLAVE_TIPO_DOCUMENTO
+from config import MESES
 
 
 # --------------------------------------------------------------------------
@@ -42,11 +42,13 @@ def titulo(texto):
     print("=" * 70)
 
 
-def elegir_de_catalogo(tipo, etiqueta, sugerencia=None):
+def elegir_de_catalogo(tipo, etiqueta, sugerencia=None, permitir_salir=False):
     """
     Muestra el catálogo disponible para 'tipo' y obliga a elegir un código
     válido (nunca texto libre). Permite agregar un valor nuevo si aún no
-    existe en el catálogo.
+    existe en el catálogo. Con permitir_salir=True, ENTER vacío devuelve
+    None (se usa al solo revisar/editar catálogos, donde no hay nada que
+    elegir y antes no había forma de salir sin escoger un valor).
     """
     while True:
         opciones = db.listar_catalogo(tipo)
@@ -57,18 +59,27 @@ def elegir_de_catalogo(tipo, etiqueta, sugerencia=None):
             print(f"  {i}. {cod:<6} {nombre}{marca}")
         print("  0. Agregar nuevo valor al catálogo")
 
-        prefijo = f" (ENTER = {sugerencia_valida})" if sugerencia_valida else ""
+        if sugerencia_valida:
+            prefijo = f" (ENTER = {sugerencia_valida})"
+        elif permitir_salir:
+            prefijo = " (ENTER para volver)"
+        else:
+            prefijo = ""
         entrada = input(f"Seleccione {etiqueta} (número){prefijo}: ").strip()
         if entrada == "" and sugerencia_valida:
             return sugerencia_valida
+        if entrada == "" and permitir_salir:
+            return None
         if entrada == "0":
             nuevo_cod = input("  Código nuevo (ej. XYZ): ").strip().upper()
             nuevo_nombre = input("  Nombre / descripción: ").strip()
-            if nuevo_cod and nuevo_nombre:
+            try:
                 if db.agregar_valor_catalogo(tipo, nuevo_cod, nuevo_nombre):
                     print(f"  Valor '{nuevo_cod}' agregado al catálogo de {etiqueta}.")
                 else:
                     print("  Ese código ya existe en el catálogo.")
+            except ValueError as e:
+                print(f"  [ERROR] {e}")
             continue
         if entrada.isdigit() and 1 <= int(entrada) <= len(opciones):
             return opciones[int(entrada) - 1][0]
@@ -91,13 +102,6 @@ def elegir_mes(sugerencia=None):
         print("  Opción inválida.")
 
 
-def sugerir_tipo_documento(texto_busqueda):
-    for codigo, palabras in PALABRAS_CLAVE_TIPO_DOCUMENTO.items():
-        if any(p in texto_busqueda for p in palabras):
-            return codigo
-    return None
-
-
 def pedir_con_sugerencia(etiqueta, sugerencia):
     """
     input() que muestra una sugerencia entre corchetes (tomada de los
@@ -109,6 +113,83 @@ def pedir_con_sugerencia(etiqueta, sugerencia):
         entrada = input(f"{etiqueta} [{sugerencia}]: ").strip()
         return entrada or sugerencia
     return input(f"{etiqueta}: ").strip()
+
+
+def pedir_obligatorio(etiqueta, sugerencia=None):
+    """Como pedir_con_sugerencia, pero no acepta un valor vacío."""
+    while True:
+        valor = pedir_con_sugerencia(etiqueta, sugerencia)
+        if valor:
+            return valor
+        print(f"  {etiqueta} es obligatorio.")
+
+
+def pedir_anio(sugerencia):
+    """Pide el AÑO (exactamente 2 dígitos). Antes aceptaba cualquier texto
+    (p. ej. "abc") y lo metía tal cual en el COD."""
+    while True:
+        entrada = input(f"\nAÑO (2 dígitos) [{sugerencia}]: ").strip() or sugerencia
+        if entrada.isdigit() and len(entrada) <= 2:
+            return entrada.zfill(2)
+        print("  Año inválido: escriba solo números, 2 dígitos (ej. 26).")
+
+
+def elegir_documento_base(doc_sugerido=None):
+    """
+    Pregunta si el archivo es un documento NUEVO (recibe un secuencial nuevo)
+    o una NUEVA VERSIÓN de un documento ya registrado (mantiene su secuencial,
+    año y mes; solo cambia el ESTADO). El programa no puede deducirlo solo:
+    dos informes distintos del mismo mes tienen los mismos campos.
+    'doc_sugerido' es el documento cuyo COD ya trae el archivo (si existe en
+    la base). Devuelve el dict del documento base (de db.listar_documentos_base)
+    o None si es un documento nuevo.
+    """
+    print("\n-- ¿DOCUMENTO NUEVO O NUEVA VERSIÓN? --")
+    if doc_sugerido:
+        print("  El código que ya trae el archivo corresponde a un documento registrado:")
+        print(f"    {doc_sugerido['cod_base']}   (último estado: {doc_sugerido['estado']})")
+        resp = input("  ¿Registrar como nueva versión de ese documento? (S/N) [S]: ").strip().lower()
+        if resp in ("", "s"):
+            return doc_sugerido
+
+    print("  1. Documento nuevo (recibe un secuencial nuevo)")
+    print("  2. Nueva versión de un documento ya registrado (mantiene su secuencial)")
+    while True:
+        opcion = input("Seleccione (número) [1]: ").strip() or "1"
+        if opcion == "1":
+            return None
+        if opcion == "2":
+            break
+        print("  Opción inválida.")
+
+    while True:
+        filtro = input("Buscar documento (parte del COD, observación o solicitante; ENTER = todos): ").strip()
+        docs = db.listar_documentos_base(filtro or None)
+        mostrar = docs[:20]
+        if not docs:
+            print("  No se encontraron documentos.")
+        for i, d in enumerate(mostrar, start=1):
+            print(f"  {i}. {d['cod_base']}  [{d['estado']}]  {(d['observacion'] or '')[:40]}")
+        if len(docs) > len(mostrar):
+            print(f"  ... y {len(docs) - len(mostrar)} más; refine la búsqueda.")
+        entrada = input("Número del documento (ENTER = buscar de nuevo, 0 = registrar como documento nuevo): ").strip()
+        if entrada == "0":
+            return None
+        if entrada.isdigit() and 1 <= int(entrada) <= len(mostrar):
+            return mostrar[int(entrada) - 1]
+        if entrada:
+            print("  Opción inválida.")
+
+
+def exportar_matriz_seguro():
+    """Exporta la matriz Excel sin tumbar el programa si falla (p. ej. el
+    archivo está abierto en Excel). Devuelve la ruta, o None si falló."""
+    try:
+        return excel_matriz.exportar_matriz()
+    except Exception as e:
+        print(f"[AVISO] No se pudo actualizar la matriz Excel ({e}). "
+              "Si está abierta en Excel, ciérrela y use la opción 4 del menú.")
+        return None
 
 
 # --------------------------------------------------------------------------
@@ -164,58 +245,80 @@ def registrar_nuevo_documento():
     anio_sugerido = f"{fecha_referencia.year % 100:02d}"   # 2 dígitos, ej. 26
     mes_sugerido = f"{fecha_referencia.month:02d}"
 
-    texto_busqueda = pdf_metadata.texto_para_busqueda_de_tipo(metadatos, nombre_original)
-    tipo_documento_sugerido = sugerir_tipo_documento(texto_busqueda)
+    tipo_documento_sugerido = codigo_parser.sugerir_tipo_documento(
+        nombre_original, metadatos["titulo"], metadatos["asunto"],
+        metadatos["palabras_clave"], metadatos["texto_muestra"],
+    )
     if tipo_documento_sugerido:
         print(f"\nTipo de documento sugerido: {tipo_documento_sugerido}")
 
     # --- Detección de un COD ya existente en el nombre o metadatos ---
     # Si el archivo ya fue codificado antes por este sistema (su nombre
     # o el Título interno del PDF ya trae el código completo), se usan
-    # esos valores como sugerencia prioritaria en cada campo, en vez de
-    # obligar a elegirlos otra vez desde cero. El secuencial NUNCA se
-    # reutiliza: siempre se genera uno nuevo para este registro.
+    # esos valores como sugerencia prioritaria en cada campo. Si además ese
+    # código (sin ESTADO) corresponde a un documento ya registrado, se
+    # sugiere registrar el archivo como NUEVA VERSIÓN de ese documento. El
+    # secuencial y el número de versión del estado NUNCA se copian del código
+    # detectado: los decide db.py.
     deteccion = codigo_parser.detectar_codigo_existente(
         nombre_original, metadatos["titulo"], metadatos["asunto"],
         metadatos["palabras_clave"], metadatos["texto_muestra"],
     )
     campos_detectados = {}
+    doc_sugerido = None
     if deteccion:
         campos_detectados = deteccion["campos"]
+        doc_sugerido = db.obtener_documento_base(deteccion["cod_base"])
         print(f"\n✔ Se detectó un código ya existente en el archivo: {deteccion['codigo_detectado']}")
-        print("  Se usarán sus valores como sugerencia en los campos correspondientes")
-        print("  (presione ENTER para aceptar cada sugerencia, o elija otro número para corregirla).")
         if deteccion["advertencias"]:
             print("  Aviso: algunas partes del código no se pudieron validar y se ignoran:")
             for adv in deteccion["advertencias"]:
                 print(f"    - {adv}")
 
-    # --- Selección de atributos documentales (siempre desde catálogo) ---
-    unidad = elegir_de_catalogo("unidad", "UNIDAD", sugerencia=campos_detectados.get("unidad"))
-    area = elegir_de_catalogo("area", "ÁREA", sugerencia=campos_detectados.get("area"))
-    departamento = elegir_de_catalogo("departamento", "DEPARTAMENTO",
-                                       sugerencia=campos_detectados.get("departamento"))
-    tipo_proyecto = elegir_de_catalogo("tipo_proyecto", "TIPO DE PROYECTO",
-                                        sugerencia=campos_detectados.get("tipo_proyecto"))
-    proyecto = elegir_de_catalogo("proyecto", "PROYECTO", sugerencia=campos_detectados.get("proyecto"))
-    fase = elegir_de_catalogo("fase", "FASE", sugerencia=campos_detectados.get("fase"))
-    disciplina = elegir_de_catalogo("disciplina", "DISCIPLINA", sugerencia=campos_detectados.get("disciplina"))
-    tipo_documento = elegir_de_catalogo(
-        "tipo_documento", "TIPO DOCUMENTO",
-        sugerencia=campos_detectados.get("tipo_documento") or tipo_documento_sugerido,
-    )
+    # --- ¿Documento nuevo o nueva versión de uno existente? ---
+    doc_base = elegir_documento_base(doc_sugerido)
 
-    anio_sugerido = campos_detectados.get("anio") or anio_sugerido
-    anio = input(f"\nAÑO (2 dígitos) [{anio_sugerido}]: ").strip() or anio_sugerido
-    anio = anio.zfill(2)[-2:]
-    mes = elegir_mes(sugerencia=campos_detectados.get("mes") or mes_sugerido)
+    if doc_base:
+        # Nueva versión: la identidad del documento (8 campos, año, mes y
+        # secuencial) se hereda tal cual del original y no se puede cambiar.
+        unidad, area, departamento = doc_base["unidad"], doc_base["area"], doc_base["departamento"]
+        tipo_proyecto, proyecto, fase = doc_base["tipo_proyecto"], doc_base["proyecto"], doc_base["fase"]
+        disciplina, tipo_documento = doc_base["disciplina"], doc_base["tipo_documento"]
+        anio, mes = doc_base["anio"], doc_base["mes"]
+        print(f"\nSe heredan del documento {doc_base['cod_base']}: unidad, área, departamento, "
+              "tipo de proyecto, proyecto, fase, disciplina, tipo de documento, año y mes.")
+    else:
+        if deteccion:
+            print("  Se usarán los valores del código detectado como sugerencia en los campos")
+            print("  (presione ENTER para aceptar cada sugerencia, o elija otro número para corregirla).")
+
+        # --- Selección de atributos documentales (siempre desde catálogo) ---
+        unidad = elegir_de_catalogo("unidad", "UNIDAD", sugerencia=campos_detectados.get("unidad"))
+        area = elegir_de_catalogo("area", "ÁREA", sugerencia=campos_detectados.get("area"))
+        departamento = elegir_de_catalogo("departamento", "DEPARTAMENTO",
+                                           sugerencia=campos_detectados.get("departamento"))
+        tipo_proyecto = elegir_de_catalogo("tipo_proyecto", "TIPO DE PROYECTO",
+                                            sugerencia=campos_detectados.get("tipo_proyecto"))
+        proyecto = elegir_de_catalogo("proyecto", "PROYECTO", sugerencia=campos_detectados.get("proyecto"))
+        fase = elegir_de_catalogo("fase", "FASE", sugerencia=campos_detectados.get("fase"))
+        disciplina = elegir_de_catalogo("disciplina", "DISCIPLINA", sugerencia=campos_detectados.get("disciplina"))
+        tipo_documento = elegir_de_catalogo(
+            "tipo_documento", "TIPO DOCUMENTO",
+            sugerencia=campos_detectados.get("tipo_documento") or tipo_documento_sugerido,
+        )
+
+        anio_sugerido = campos_detectados.get("anio") or anio_sugerido
+        anio = pedir_anio(anio_sugerido)
+        mes = elegir_mes(sugerencia=campos_detectados.get("mes") or mes_sugerido)
 
     estado = elegir_de_catalogo("estado", "ESTADO", sugerencia=campos_detectados.get("estado"))
-    clasificacion = elegir_de_catalogo("clasificacion", "CLASIFICACIÓN")
-    tipo_ai = elegir_de_catalogo("tipo_ai", "TIPO AI")
+    clasificacion = elegir_de_catalogo("clasificacion", "CLASIFICACIÓN",
+                                        sugerencia=doc_base["clasificacion"] if doc_base else None)
+    tipo_ai = elegir_de_catalogo("tipo_ai", "TIPO AI",
+                                  sugerencia=doc_base["tipo_ai"] if doc_base else None)
 
     print()
-    solicitante = pedir_con_sugerencia("SOLICITANTE", metadatos["autor"])
+    solicitante = pedir_obligatorio("SOLICITANTE", metadatos["autor"])
 
     if metadatos["fecha_creacion"]:
         fecha_sugerida = metadatos["fecha_creacion"].strftime("%-d/%-m/%Y") if os.name != "nt" \
@@ -223,26 +326,26 @@ def registrar_nuevo_documento():
     else:
         fecha_sugerida = datetime.now().strftime("%-d/%-m/%Y") if os.name != "nt" \
             else datetime.now().strftime("%d/%m/%Y")
-    fecha = pedir_con_sugerencia("FECHA (D/M/AAAA)", fecha_sugerida)
+    fecha = pedir_obligatorio("FECHA (D/M/AAAA)", fecha_sugerida)
 
     observacion_sugerida = metadatos["titulo"] or metadatos["asunto"]
     observacion = pedir_con_sugerencia("OBSERVACIÓN", observacion_sugerida)
 
     # --- Previsualización del secuencial / código antes de confirmar ---
-    secuencial_preview = db.generar_secuencial(
-        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-        tipo_documento, anio, mes,
-    )
-    estado_preview = db.generar_version_estado(
-        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-        tipo_documento, anio, estado,
-    )
-    cod_preview = db.construir_codigo(
-        unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-        tipo_documento, anio, mes, secuencial_preview, estado_preview,
-    )
-    print(f"\nSecuencial a generar: {secuencial_preview}")
-    print(f"Estado (versión) a generar: {estado_preview}")
+    try:
+        preview = db.previsualizar_codigo(dict(
+            unidad=unidad, area=area, departamento=departamento, tipo_proyecto=tipo_proyecto,
+            proyecto=proyecto, fase=fase, disciplina=disciplina, tipo_documento=tipo_documento,
+            anio=anio, mes=mes, estado=estado,
+            version_de=doc_base["cod"] if doc_base else None,
+        ))
+    except ValueError as e:
+        print(f"\n[ERROR] {e}")
+        return
+    cod_preview = preview["cod"]
+    origen_sec = "se mantiene (nueva versión)" if preview["es_nueva_version"] else "documento nuevo"
+    print(f"\nSecuencial: {preview['secuencial']} ({origen_sec})")
+    print(f"Estado (versión) a generar: {preview['estado']}")
     print(f"Código a generar: {cod_preview}")
 
     # --- Carpeta destino (recuerda la última usada) ---
@@ -262,37 +365,37 @@ def registrar_nuevo_documento():
         print("Registro cancelado.")
         return
 
-    # --- Guardar el archivo. Si es un PDF, además se reescribe su Título ---
-    # --- interno para que quede igual al COD.                           ---
-    if pdf_metadata.es_pdf(ruta_origen):
-        try:
-            pdf_metadata.escribir_pdf_con_titulo(ruta_origen, destino_ruta, cod_preview)
-            print("✔ Título interno del PDF actualizado al COD.")
-        except pdf_metadata.PdfMetadataError as e:
-            print(f"[AVISO] No se pudo actualizar el título del PDF ({e}); se copiará sin modificar.")
-            shutil.copy2(ruta_origen, destino_ruta)
-    else:
-        shutil.copy2(ruta_origen, destino_ruta)
-
+    # --- Guardar el archivo y registrar en la base (todo en db.py) ---
+    # Si es un PDF, además se reescribe su Título interno para que quede
+    # igual al COD. El archivo se escribe con nombre temporal y solo se
+    # mueve al nombre final cuando el registro en la base fue exitoso, así
+    # nunca se pisa ni se borra el archivo de otro documento.
     datos = dict(
         unidad=unidad, area=area, departamento=departamento, tipo_proyecto=tipo_proyecto,
         proyecto=proyecto, fase=fase, disciplina=disciplina, tipo_documento=tipo_documento,
         anio=anio, mes=mes, estado=estado, clasificacion=clasificacion, tipo_ai=tipo_ai,
         solicitante=solicitante, fecha=fecha, observacion=observacion,
-        ruta_archivo=destino_ruta, nombre_original=nombre_original,
+        nombre_original=nombre_original,
+        version_de=doc_base["cod"] if doc_base else None,
     )
 
     try:
-        cod_final = db.registrar_documento(datos)
-    except ValueError as e:
+        resultado = db.registrar_documento_con_archivo(datos, ruta_origen, carpeta_destino)
+    except (ValueError, OSError) as e:
         print(f"\n[ERROR] {e}")
-        os.remove(destino_ruta)
         return
 
-    excel_matriz.exportar_matriz()
-    print(f"\n✔ Documento registrado con código: {cod_final}")
-    print(f"✔ Archivo almacenado en: {destino_ruta}")
-    print(f"✔ Matriz Excel actualizada.")
+    if resultado["titulo_pdf_actualizado"] is True:
+        print("✔ Título interno del PDF actualizado al COD.")
+    elif resultado["titulo_pdf_actualizado"] is False:
+        print("[AVISO] No se pudo actualizar el título del PDF; se copió sin modificar.")
+
+    print(f"\n✔ Documento registrado con código: {resultado['cod']}")
+    print(f"✔ Archivo almacenado en: {resultado['ruta_archivo']}")
+    if resultado["aviso"]:
+        print(f"[AVISO] {resultado['aviso']}")
+    if exportar_matriz_seguro():
+        print("✔ Matriz Excel actualizada.")
 
 
 # --------------------------------------------------------------------------
@@ -335,7 +438,7 @@ def gestionar_catalogos():
     if sub == "2":
         eliminar_valor_catalogo_flujo(tipo)
     else:
-        elegir_de_catalogo(tipo, tipo.upper())
+        elegir_de_catalogo(tipo, tipo.upper(), permitir_salir=True)
 
 
 def eliminar_valor_catalogo_flujo(tipo):
@@ -389,8 +492,9 @@ def exportar_matriz_flujo():
             print(f"[ERROR] No se pudo usar esa carpeta: {e}")
             return
 
-    ruta = excel_matriz.exportar_matriz()
-    print(f"\n✔ Matriz exportada en: {ruta}")
+    ruta = exportar_matriz_seguro()
+    if ruta:
+        print(f"\n✔ Matriz exportada en: {ruta}")
 
 
 # --------------------------------------------------------------------------
@@ -435,8 +539,10 @@ def eliminar_documento_flujo():
             print(f"[AVISO] El registro se borró de la base de datos, pero no se pudo eliminar "
                   f"el archivo ({e}).")
 
-    excel_matriz.exportar_matriz()
-    print(f"✔ Documento {doc['cod']} eliminado y matriz Excel actualizada.")
+    if exportar_matriz_seguro():
+        print(f"✔ Documento {doc['cod']} eliminado y matriz Excel actualizada.")
+    else:
+        print(f"✔ Documento {doc['cod']} eliminado.")
 
 
 # --------------------------------------------------------------------------

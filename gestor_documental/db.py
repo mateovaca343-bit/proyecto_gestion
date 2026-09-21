@@ -9,25 +9,36 @@ Contiene:
 - Construcción del código documental (COD).
 - Registro, búsqueda y listado de documentos.
 
+Identidad de un documento
+-------------------------
+Un DOCUMENTO se identifica por las 11 primeras partes de su COD (todo menos
+el ESTADO): UNIDAD-ÁREA-DEPARTAMENTO-TIPO_PROYECTO-PROYECTO-FASE-DISCIPLINA-
+TIPO_DOCUMENTO-AÑO-MES-SECUENCIAL. Sus revisiones (R1, R2, A1, O1...) comparten
+esas 11 partes y solo cambian en el ESTADO.
+
 Regla de secuencial (confirmada por el usuario):
-El secuencial identifica al grupo documental (UNIDAD+ÁREA+DEPARTAMENTO+
-TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+AÑO), no a cada
-registro. Si el grupo ya existe en la base de datos, el secuencial se
-reutiliza tal cual (no cambia); solo se asigna un secuencial nuevo cuando
-la combinación de datos del grupo es distinta a cualquiera ya registrada.
-Cada nueva revisión/ESTADO (A1, A2, B1...) de un mismo grupo comparte,
-por lo tanto, el mismo secuencial y solo cambia el ESTADO en el COD.
+- Documento NUEVO: el secuencial es el mayor ya usado con la misma combinación
+  UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO
+  DOCUMENTO+AÑO+MES, más 1 (001 si es el primero). Por lo tanto aumenta con
+  cada documento distinto y se reinicia a 001 cada mes y para cada tipo de
+  documento.
+- NUEVA VERSIÓN de un documento existente (dato 'version_de' = COD de
+  cualquiera de sus registros): hereda las 11 partes del original (incluidos
+  AÑO, MES y SECUENCIAL); solo se calcula el nuevo ESTADO.
+El programa no puede deducir por sí solo si un archivo es un documento nuevo
+o una versión de otro (dos informes distintos del mismo mes tienen los mismos
+campos): lo indica quien registra, o lo sugiere el COD que el archivo ya traiga.
+
+Versión del ESTADO: para cualquier letra distinta de "Aprobado", el número es
+el siguiente libre de esa letra dentro del documento (R1, A1, R2, ...). Para
+"Aprobado" siempre es "<letra>1".
 
 Regla de obsolescencia automática (confirmada por el usuario):
-Un "mismo documento" se identifica por UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE
-PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO, SIN importar el AÑO ni
-el MES (a diferencia del grupo del secuencial, que sí incluye el AÑO).
-Al registrar un nuevo documento con ESTADO "Aprobado", si ya existe otro
-documento distinto con esos mismos campos y también en ESTADO
-"Aprobado" (sin importar su AÑO/MES/SECUENCIAL), ese documento anterior
-cambia automáticamente a ESTADO "Obsoleto" (p. ej. de "A1" a "O1"), y su
-COD se regenera para reflejarlo. El documento nuevo conserva su propio
-ESTADO "Aprobado" sin cambios.
+Al registrar una versión con ESTADO "Aprobado", la versión anterior del MISMO
+documento (mismas 11 partes) que también esté "Aprobada" cambia
+automáticamente a ESTADO "Obsoleto" (p. ej. de "A1" a "O1"), y su COD se
+regenera para reflejarlo. Un documento distinto (otro secuencial) nunca se ve
+afectado.
 """
 
 import os
@@ -38,7 +49,7 @@ import warnings
 from datetime import datetime
 
 import pdf_metadata
-from config import DB_PATH, CATALOGOS_SEMILLA, CAMPOS_CODIGO, CAMPOS_AGRUPACION_SECUENCIAL
+from config import DB_PATH, CATALOGOS_SEMILLA, CAMPOS_CODIGO, CAMPOS_AGRUPACION_SECUENCIAL, MESES
 
 
 def get_conn():
@@ -96,8 +107,10 @@ def init_db():
         if cur.fetchone()["n"] == 0:
             cur.executemany(
                 "INSERT OR IGNORE INTO catalogos (tipo, codigo, nombre) VALUES (?, ?, ?)",
-                [(tipo, c, n) for c, n in valores],
+                [(tipo, c.strip(), n.strip()) for c, n in valores],
             )
+    # Limpia espacios sobrantes en nombres de catálogo ya guardados (idempotente).
+    cur.execute("UPDATE catalogos SET nombre = TRIM(nombre) WHERE nombre != TRIM(nombre)")
     conn.commit()
     conn.close()
 
@@ -120,13 +133,42 @@ def codigo_valido(tipo, codigo):
     return fila is not None
 
 
+# Catálogos cuyo código forma parte del COD (los demás, como clasificación
+# o tipo AI, no viajan en el COD y admiten cualquier texto).
+_CATALOGOS_EN_COD = {
+    "unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
+    "disciplina", "tipo_documento", "estado",
+}
+
+
 def agregar_valor_catalogo(tipo, codigo, nombre):
-    codigo = codigo.strip().upper()
+    """
+    Agrega un valor al catálogo. Devuelve True si se agregó y False si el
+    código ya existía. Lanza ValueError si los datos no son válidos.
+
+    Los códigos que forman parte del COD solo pueden llevar letras (A-Z) y
+    dígitos: un guion o un espacio rompería la estructura de 12 partes del
+    COD y haría imposible detectarlo después (codigo_parser). Para
+    "estado" el código es solo LETRAS, porque el número de versión se
+    agrega automáticamente (A1, A2...).
+    """
+    codigo = (codigo or "").strip().upper()
+    nombre = (nombre or "").strip()
+    if not codigo or not nombre:
+        raise ValueError("Ingrese código y nombre.")
+    if tipo in _CATALOGOS_EN_COD:
+        if tipo == "estado":
+            if not re.fullmatch(r"[A-Z]+", codigo):
+                raise ValueError("El código de ESTADO solo puede llevar letras (sin números, "
+                                 "guiones ni espacios); el número de versión se agrega solo.")
+        elif not re.fullmatch(r"[A-Z0-9]+", codigo):
+            raise ValueError("El código solo puede llevar letras (A-Z) y números; no se permiten "
+                             "guiones, espacios ni tildes, porque forman parte del COD.")
     conn = get_conn()
     try:
         conn.execute(
             "INSERT INTO catalogos (tipo, codigo, nombre) VALUES (?, ?, ?)",
-            (tipo, codigo, nombre.strip()),
+            (tipo, codigo, nombre),
         )
         conn.commit()
         return True
@@ -170,73 +212,64 @@ def contar_documentos_con_valor_catalogo(tipo, codigo):
     if tipo not in _CAMPOS_DOCUMENTO_VALIDOS:
         return 0
     conn = get_conn()
-    if tipo == "estado":
-        fila = conn.execute(
-            "SELECT COUNT(*) AS n FROM documentos WHERE estado LIKE ?", (f"{codigo}%",)
-        ).fetchone()
-    else:
+    try:
+        if tipo == "estado":
+            # Se compara la letra exacta ("A" no debe contar "AB1"), por eso
+            # no se usa LIKE 'A%'.
+            letra = (codigo or "").strip().upper()
+            filas = conn.execute("SELECT estado FROM documentos").fetchall()
+            return sum(1 for f in filas if _descomponer_estado(f["estado"])[0] == letra)
         fila = conn.execute(
             f"SELECT COUNT(*) AS n FROM documentos WHERE {tipo} = ?", (codigo,)
         ).fetchone()
-    conn.close()
-    return fila["n"]
+        return fila["n"]
+    finally:
+        conn.close()
 
 
 # Secuencial y código
+_CAMPOS_GRUPO = [
+    "unidad", "area", "departamento", "tipo_proyecto", "proyecto", "fase",
+    "disciplina", "tipo_documento",
+]
+# Las 11 partes del COD que identifican a un documento (todo menos ESTADO).
+_CAMPOS_IDENTIDAD = _CAMPOS_GRUPO + ["anio", "mes", "secuencial"]
+_SQL_IDENTIDAD = " AND ".join(f"{c}=?" for c in _CAMPOS_IDENTIDAD)
+
+
 def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase,
-                        disciplina, tipo_documento, anio, mes=None):
+                        disciplina, tipo_documento, anio, mes):
     """
-    Secuencial (3 dígitos: 001, 002, ...) del grupo UNIDAD+ÁREA+
-    DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+
-    AÑO.
+    Secuencial (3 dígitos: 001, 002, ...) para un documento NUEVO: el mayor
+    secuencial ya usado con la misma combinación UNIDAD+ÁREA+DEPARTAMENTO+
+    TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+AÑO+MES, más 1.
+    Empieza en 001 y se reinicia cada mes y para cada tipo de documento.
 
-    'mes' se acepta como parámetro opcional solo por compatibilidad con
-    llamadas que lo incluyan (p. ej. desde la vista previa del COD en la
-    interfaz); no participa en el cálculo, ya que el grupo del secuencial
-    no incluye el mes.
+    Una NUEVA VERSIÓN de un documento existente no llama a esta función:
+    conserva el secuencial del original (ver registrar_documento).
 
-    El secuencial identifica al GRUPO, no a cada registro individual:
-    - Si ya existe algún documento registrado con exactamente esta misma
-      combinación de los 9 campos, se reutiliza su mismo secuencial (no
-      cambia aunque se registre una nueva revisión/ESTADO del mismo
-      documento).
-    - Si es la primera vez que se registra esta combinación, se asigna
-      el siguiente secuencial disponible para ese grupo.
-
-    En otras palabras: el secuencial solo cambia cuando cambian los
-    datos del grupo (combinación distinta a cualquier grupo ya
-    registrado); si los datos son los mismos, se mantiene.
+    Se usa MAX+1 y no COUNT+1 para no repetir un número si se eliminó algún
+    documento intermedio. Lanza ValueError si el grupo ya llegó a 999.
     """
     conn = get_conn()
-    fila_existente = conn.execute(
-        """
-        SELECT secuencial
-        FROM documentos
-        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
-          AND fase=? AND disciplina=? AND tipo_documento=? AND anio=?
-        ORDER BY id ASC LIMIT 1
-        """,
-        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-         tipo_documento, anio),
-    ).fetchone()
-
-    if fila_existente is not None:
+    try:
+        fila = conn.execute(
+            """
+            SELECT MAX(CAST(secuencial AS INTEGER)) AS max_sec
+            FROM documentos
+            WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
+              AND fase=? AND disciplina=? AND tipo_documento=? AND anio=? AND mes=?
+            """,
+            (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+             tipo_documento, anio, mes),
+        ).fetchone()
+    finally:
         conn.close()
-        return fila_existente["secuencial"]
-
-    fila_max = conn.execute(
-        """
-        SELECT MAX(CAST(secuencial AS INTEGER)) AS max_sec
-        FROM documentos
-        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
-          AND fase=? AND disciplina=? AND tipo_documento=? AND anio=?
-        """,
-        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-         tipo_documento, anio),
-    ).fetchone()
-    conn.close()
-    actual = fila_max["max_sec"] or 0
-    return f"{actual + 1:03d}"
+    siguiente = (fila["max_sec"] or 0) + 1
+    if siguiente > 999:
+        raise ValueError("Se alcanzó el secuencial máximo (999) para esta combinación de "
+                         "UNIDAD…TIPO DOCUMENTO, AÑO y MES.")
+    return f"{siguiente:03d}"
 
 
 def _descomponer_estado(estado_valor):
@@ -250,32 +283,18 @@ def _descomponer_estado(estado_valor):
 
 
 def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, fase,
-                            disciplina, tipo_documento, anio, estado_letra):
+                            disciplina, tipo_documento, anio, mes, secuencial, estado_letra):
     """
-    Calcula el ESTADO final (letra + número de versión) para un nuevo
-    registro dentro de su grupo documental (mismo grupo que usa el
-    secuencial: UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+
-    DISCIPLINA+TIPO DOCUMENTO+AÑO).
+    Calcula el ESTADO final (letra + número de versión) para un registro
+    dentro de su DOCUMENTO (las 11 partes: ver la identidad en el docstring
+    del módulo).
 
-    Caso especial — "Aprobado": este ESTADO nunca acumula número de
-    versión, siempre es "<letra>1" (p. ej. "A1"), sin importar cuántas
-    veces se haya usado antes en este grupo. La versión anterior que
-    estuviera "Aprobada" pasa a "Obsoleta" automáticamente (ver
-    'registrar_documento' / '_marcar_documento_como_obsoleto'), así que
-    nunca debería coexistir con la nueva bajo el mismo número de letra.
-
-    Para cualquier otra letra de ESTADO, el número de versión es
-    independiente del SECUENCIAL:
-    - Se compara la letra de ESTADO del último documento registrado en
-      ese grupo con la letra nueva.
-    - Si es la MISMA letra, el número continúa (se incrementa en 1).
-    - Si es una letra DISTINTA (o no hay documentos previos en el
-      grupo), el número se reinicia a 1.
-
-    Ejemplo: R1 -> R2 -> R3 (mismo estado, se acumula) ; luego si cambia
-    a "A" -> siempre A1 (nunca A2, A3...); si vuelve a "R" -> R1 (para
-    esa letra también se reinicia, porque lo último registrado no era
-    "R").
+    - "Aprobado": siempre "<letra>1" (p. ej. "A1"). La versión anterior
+      aprobada pasa a "Obsoleta" automáticamente al registrar (ver
+      'registrar_documento' / '_marcar_documento_como_obsoleto').
+    - Cualquier otra letra: el número siguiente al mayor ya usado con esa
+      letra en este documento. Ejemplo: R1 -> A1 -> R2 (y no "R1" otra vez,
+      que repetiría el COD y fallaría).
     """
     estado_letra = (estado_letra or "").strip().upper()
 
@@ -283,24 +302,21 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
         return f"{estado_letra}1"
 
     conn = get_conn()
-    fila = conn.execute(
-        """
-        SELECT estado FROM documentos
-        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
-          AND fase=? AND disciplina=? AND tipo_documento=? AND anio=?
-        ORDER BY id DESC LIMIT 1
-        """,
-        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-         tipo_documento, anio),
-    ).fetchone()
-    conn.close()
+    try:
+        filas = conn.execute(
+            f"SELECT estado FROM documentos WHERE {_SQL_IDENTIDAD}",
+            (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+             tipo_documento, anio, mes, secuencial),
+        ).fetchall()
+    finally:
+        conn.close()
 
-    if fila is None:
-        return f"{estado_letra}1"
-
-    letra_anterior, numero_anterior = _descomponer_estado(fila["estado"])
-    numero = numero_anterior + 1 if letra_anterior == estado_letra else 1
-    return f"{estado_letra}{numero}"
+    mayor = 0
+    for f in filas:
+        letra, numero = _descomponer_estado(f["estado"])
+        if letra == estado_letra:
+            mayor = max(mayor, numero)
+    return f"{estado_letra}{mayor + 1}"
 
 
 def _letra_estado_por_nombre(nombre_objetivo):
@@ -331,26 +347,21 @@ def _letra_obsoleto():
 
 
 def _buscar_aprobados_mismo_documento(unidad, area, departamento, tipo_proyecto, proyecto,
-                                       fase, disciplina, tipo_documento, letra_aprobado,
-                                       excluir_id=None):
+                                       fase, disciplina, tipo_documento, anio, mes, secuencial,
+                                       letra_aprobado, excluir_id=None):
     """
-    Busca documentos ya registrados que representan el MISMO documento
-    (misma combinación de UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+
-    PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO, sin importar AÑO ni MES) y
-    cuyo ESTADO actual corresponde a la letra de "Aprobado". Se usa para
-    ubicar la(s) versión(es) vigente(s) que deben pasar a "Obsoleto" al
-    registrar una nueva versión aprobada. 'excluir_id' permite dejar
-    fuera de la búsqueda el propio documento recién insertado.
+    Busca las versiones ya registradas del MISMO documento (las 11 partes:
+    UNIDAD…TIPO DOCUMENTO+AÑO+MES+SECUENCIAL) cuyo ESTADO actual corresponde
+    a la letra de "Aprobado". Se usa para ubicar la versión vigente que debe
+    pasar a "Obsoleto" al registrar una nueva versión aprobada. 'excluir_id'
+    permite dejar fuera de la búsqueda el propio documento recién insertado.
     Devuelve una lista de dicts (filas de 'documentos').
     """
     conn = get_conn()
     filas = conn.execute(
-        """
-        SELECT * FROM documentos
-        WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
-          AND fase=? AND disciplina=? AND tipo_documento=?
-        """,
-        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina, tipo_documento),
+        f"SELECT * FROM documentos WHERE {_SQL_IDENTIDAD}",
+        (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+         tipo_documento, anio, mes, secuencial),
     ).fetchall()
     conn.close()
 
@@ -477,6 +488,70 @@ def construir_codigo(unidad, area, departamento, tipo_proyecto, proyecto, fase,
     ])
 
 # Documentos
+def _validar_anio_mes(datos):
+    """AÑO = 2 dígitos y MES = uno de los códigos de config.MESES. Sin esto
+    un valor como "abc" o "13" terminaba dentro del COD sin ningún aviso."""
+    anio = str(datos.get("anio", "")).strip()
+    if not re.fullmatch(r"\d{2}", anio):
+        raise ValueError(f"El AÑO debe tener exactamente 2 dígitos (ej. 26); se recibió '{anio}'.")
+    mes = str(datos.get("mes", "")).strip()
+    if mes not in {cod for cod, _nombre in MESES}:
+        raise ValueError(f"MES no válido: '{mes}'.")
+    datos["anio"], datos["mes"] = anio, mes
+
+
+def _resolver_identidad(datos):
+    """
+    Devuelve las 11 partes que identifican al documento (8 campos + anio +
+    mes + secuencial):
+    - Si datos["version_de"] trae el COD de un documento ya registrado, son
+      las de ese documento (nueva VERSIÓN: nada cambia salvo el ESTADO).
+    - Si no, son las de un documento NUEVO: los datos dados y un secuencial
+      nuevo (ver generar_secuencial).
+    """
+    version_de = (datos.get("version_de") or "").strip()
+    if version_de:
+        base = obtener_documento_por_cod(version_de)
+        if base is None:
+            raise ValueError(f"No existe el documento '{version_de}' para registrar una nueva versión.")
+        return {k: base[k] for k in _CAMPOS_IDENTIDAD}
+
+    datos = dict(datos)
+    faltan = [k for k in _CAMPOS_GRUPO + ["anio", "mes"] if not str(datos.get(k, "")).strip()]
+    if faltan:
+        raise ValueError("Faltan datos: " + ", ".join(faltan) + ".")
+    _validar_anio_mes(datos)
+    ident = {k: datos[k] for k in _CAMPOS_GRUPO + ["anio", "mes"]}
+    ident["secuencial"] = generar_secuencial(
+        *[ident[k] for k in _CAMPOS_GRUPO], ident["anio"], ident["mes"])
+    return ident
+
+
+def _calcular_codigo(datos):
+    """Devuelve (identidad, estado_final, cod) para los datos dados, sin
+    escribir nada en la base."""
+    if not str(datos.get("estado", "")).strip():
+        raise ValueError("Falta el ESTADO.")
+    ident = _resolver_identidad(datos)
+    estado_final = generar_version_estado(
+        *[ident[k] for k in _CAMPOS_IDENTIDAD], datos["estado"])
+    cod = construir_codigo(*[ident[k] for k in _CAMPOS_IDENTIDAD], estado_final)
+    return ident, estado_final, cod
+
+
+def previsualizar_codigo(datos):
+    """
+    Lo que se generaría al registrar, sin escribir nada. Sirve a las
+    interfaces para mostrar el COD antes de confirmar. 'datos' necesita solo
+    los 8 campos, anio, mes y estado (letra), o bien 'version_de' + estado.
+    Devuelve {"secuencial", "estado", "cod", "es_nueva_version"}; lanza
+    ValueError si faltan datos o son inválidos.
+    """
+    ident, estado_final, cod = _calcular_codigo(datos)
+    return {"secuencial": ident["secuencial"], "estado": estado_final, "cod": cod,
+            "es_nueva_version": bool((datos.get("version_de") or "").strip())}
+
+
 def registrar_documento(datos):
     """
     datos: dict con las llaves unidad, area, departamento, tipo_proyecto,
@@ -487,33 +562,49 @@ def registrar_documento(datos):
     sin número: el número de versión se calcula aquí mismo (ver
     generar_version_estado) y NUNCA lo decide quien llama a esta función,
     igual que ocurre con el secuencial.
-    Genera el secuencial (siempre nuevo), calcula la versión de ESTADO y
-    construye el COD automáticamente.
+    Documento NUEVO (sin 'version_de'): asigna un secuencial nuevo (ver
+    generar_secuencial). NUEVA VERSIÓN: poner en datos["version_de"] el COD
+    de cualquier registro del documento; entonces se heredan sus 11 partes
+    (8 campos, año, mes y secuencial) y lo que venga en datos para esos
+    campos se ignora. En ambos casos se calcula la versión de ESTADO y se
+    construye el COD. Lanza ValueError si los datos no son válidos o el COD
+    ya existe.
 
-    Además, si el nuevo documento queda con ESTADO "Aprobado", cualquier
-    otro documento ya registrado que sea el MISMO documento (mismos
-    UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+
-    TIPO DOCUMENTO, sin importar AÑO ni MES) y que también esté
-    "Aprobado" pasa automáticamente a "Obsoleto" (se actualiza su ESTADO
-    y su COD en la base de datos).
+    Además, si el registro queda con ESTADO "Aprobado", la versión anterior
+    del MISMO documento (mismas 11 partes) que también esté "Aprobada" pasa
+    automáticamente a "Obsoleto" (se actualiza su ESTADO y su COD).
     """
-    secuencial = generar_secuencial(
-        datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
-        datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
-        datos["anio"],
-    )
+    datos = dict(datos)
+    for llave in ("clasificacion", "tipo_ai", "solicitante", "fecha", "ruta_archivo"):
+        if not str(datos.get(llave, "")).strip():
+            raise ValueError(f"Falta el dato '{llave}'.")
+    ident, estado_final, cod = _calcular_codigo(datos)
+    datos.update(ident)
+    secuencial = ident["secuencial"]
 
-    estado_final = generar_version_estado(
-        datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
-        datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
-        datos["anio"], datos["estado"],
-    )
+    # Documentos "Aprobados" previos del mismo documento (a obsoletar).
+    letra_nueva, _ = _descomponer_estado(estado_final)
+    letra_aprobado = _letra_aprobado()
+    anteriores_aprobados = []
+    if letra_nueva == letra_aprobado:
+        anteriores_aprobados = _buscar_aprobados_mismo_documento(
+            datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
+            datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
+            datos["anio"], datos["mes"], secuencial, letra_aprobado,
+        )
 
-    cod = construir_codigo(
-        datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
-        datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
-        datos["anio"], datos["mes"], secuencial, estado_final,
-    )
+    # Si el aprobado anterior tiene EXACTAMENTE el mismo COD que el nuevo
+    # (mismo grupo, año y mes: ambos serían "...-001-A1"), hay que
+    # obsoletarlo ANTES de insertar; si no, el INSERT falla por
+    # 'UNIQUE constraint failed: documentos.cod'.
+    for doc_previo in [d for d in anteriores_aprobados if d["cod"] == cod]:
+        try:
+            _marcar_documento_como_obsoleto(doc_previo)
+        except Exception as e:
+            raise ValueError(
+                f"No se pudo marcar como obsoleto el documento anterior con el mismo "
+                f"código ({doc_previo['cod']}): {e}"
+            ) from e
 
     conn = get_conn()
     try:
@@ -536,36 +627,121 @@ def registrar_documento(datos):
             ),
         )
         conn.commit()
-        nuevo_id = cur.lastrowid
     except sqlite3.IntegrityError as e:
-        raise ValueError(f"No se pudo registrar (código duplicado: {cod}). Detalle: {e}")
+        raise ValueError(f"No se pudo registrar (código duplicado: {cod}). Detalle: {e}") from e
     finally:
         conn.close()
 
-    # Si el nuevo documento quedó "Aprobado", cualquier versión previa del
-    # MISMO documento (mismos campos, sin importar AÑO/MES) que también
-    # esté "Aprobada" pasa automáticamente a "Obsoleto".
-    letra_nueva, _ = _descomponer_estado(estado_final)
-    letra_aprobado = _letra_aprobado()
-    if letra_nueva == letra_aprobado:
-        anteriores_aprobados = _buscar_aprobados_mismo_documento(
-            datos["unidad"], datos["area"], datos["departamento"], datos["tipo_proyecto"],
-            datos["proyecto"], datos["fase"], datos["disciplina"], datos["tipo_documento"],
-            letra_aprobado, excluir_id=nuevo_id,
-        )
-        for doc_previo in anteriores_aprobados:
-            try:
-                _marcar_documento_como_obsoleto(doc_previo)
-            except Exception as e:
-                # El documento nuevo ya se registró correctamente; un
-                # problema al marcar como obsoleto una versión anterior
-                # no debe hacer fallar todo el registro.
-                warnings.warn(
-                    f"No se pudo marcar como obsoleto el documento anterior "
-                    f"(id={doc_previo.get('id')}, cod={doc_previo.get('cod')}): {e}"
-                )
+    # Resto de aprobados anteriores (los de otro AÑO/MES, cuyo COD no chocaba).
+    for doc_previo in [d for d in anteriores_aprobados if d["cod"] != cod]:
+        try:
+            _marcar_documento_como_obsoleto(doc_previo)
+        except Exception as e:
+            # El documento nuevo ya se registró correctamente; un
+            # problema al marcar como obsoleto una versión anterior
+            # no debe hacer fallar todo el registro.
+            warnings.warn(
+                f"No se pudo marcar como obsoleto el documento anterior "
+                f"(id={doc_previo.get('id')}, cod={doc_previo.get('cod')}): {e}"
+            )
 
     return cod
+
+
+def _borrar_silencioso(ruta):
+    try:
+        if ruta and os.path.isfile(ruta):
+            os.remove(ruta)
+    except OSError:
+        pass
+
+
+def _actualizar_ruta_archivo(cod, ruta):
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE documentos SET ruta_archivo = ? WHERE cod = ?", (ruta, cod))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def registrar_documento_con_archivo(datos, ruta_origen, carpeta_destino):
+    """
+    Incorpora el archivo al repositorio Y lo registra en la base, de forma
+    segura. 'datos' es el mismo dict de registrar_documento pero SIN
+    'ruta_archivo' (se calcula aquí a partir del COD).
+
+    Por qué existe (en vez de copiar el archivo y luego llamar a
+    registrar_documento, como se hacía antes en main.py y gui.py):
+    - Copiar directo al nombre final podía SOBRESCRIBIR el archivo de otro
+      documento ya registrado con el mismo COD (p. ej. dos "Aprobado" del
+      mismo documento en el mismo mes) y, si el registro fallaba, el
+      código llamaba a os.remove() sobre esa ruta, borrando el archivo del
+      documento anterior mientras la base seguía apuntando a él.
+    - Ahora el archivo se escribe primero en un nombre TEMPORAL; solo tras
+      registrar en la base (y tras renombrar, si corresponde, el archivo del
+      aprobado anterior a su nuevo COD obsoleto) se mueve al nombre final.
+      Si algo falla, solo se borra el temporal.
+
+    Devuelve un dict: {"cod", "ruta_archivo", "titulo_pdf_actualizado"
+    (True/False, o None si no es PDF), "aviso" (str o None)}.
+    Lanza ValueError (datos inválidos / COD duplicado / archivo ajeno en
+    el destino) u OSError (no se pudo escribir el archivo).
+    """
+    _ident, _est, cod = _calcular_codigo(datos)
+
+    extension = os.path.splitext(ruta_origen)[1]
+    os.makedirs(carpeta_destino, exist_ok=True)
+    destino = os.path.join(carpeta_destino, f"{cod}{extension}")
+    temporal = os.path.join(carpeta_destino, f"{cod}.tmp{extension}")
+
+    # Un archivo en el destino que NO pertenece a ningún documento
+    # registrado con ese COD no se debe pisar.
+    if os.path.exists(destino):
+        previo = obtener_documento_por_cod(cod)
+        if previo is None or os.path.abspath(previo["ruta_archivo"]) != os.path.abspath(destino):
+            raise ValueError(
+                f"Ya existe en la carpeta destino un archivo llamado '{os.path.basename(destino)}' "
+                f"que no corresponde a ningún documento registrado. Muévalo o elija otra carpeta destino."
+            )
+
+    titulo_actualizado = None
+    try:
+        if pdf_metadata.es_pdf(ruta_origen):
+            try:
+                pdf_metadata.escribir_pdf_con_titulo(ruta_origen, temporal, cod)
+                titulo_actualizado = True
+            except pdf_metadata.PdfMetadataError:
+                titulo_actualizado = False
+                shutil.copy2(ruta_origen, temporal)
+        else:
+            shutil.copy2(ruta_origen, temporal)
+    except OSError:
+        _borrar_silencioso(temporal)
+        raise
+
+    try:
+        cod_final = registrar_documento(dict(datos, ruta_archivo=destino))
+    except Exception:
+        _borrar_silencioso(temporal)
+        raise
+
+    aviso = None
+    ruta_final = destino
+    try:
+        if os.path.exists(destino):
+            # No debería pasar (el aprobado anterior ya se renombró); si pasa
+            # (p. ej. no se pudo renombrar por permisos), NO se pisa nada.
+            raise FileExistsError(f"'{destino}' sigue ocupado")
+        os.replace(temporal, destino)
+    except OSError as e:
+        ruta_final = temporal
+        _actualizar_ruta_archivo(cod_final, temporal)
+        aviso = (f"El documento se registró, pero el archivo quedó guardado como "
+                 f"'{os.path.basename(temporal)}' porque no se pudo usar el nombre definitivo ({e}).")
+
+    return {"cod": cod_final, "ruta_archivo": ruta_final,
+            "titulo_pdf_actualizado": titulo_actualizado, "aviso": aviso}
 
 
 def listar_documentos(filtro_texto=None):
@@ -591,6 +767,40 @@ def obtener_documento_por_cod(cod):
     fila = conn.execute("SELECT * FROM documentos WHERE cod = ?", (cod,)).fetchone()
     conn.close()
     return dict(fila) if fila else None
+
+
+def listar_documentos_base(filtro_texto=None):
+    """
+    Un registro por DOCUMENTO (identidad = las 11 partes del COD, sin
+    ESTADO): el último registrado de cada uno, con la llave extra
+    'cod_base'. Sirve para elegir "de qué documento es esta nueva versión".
+    Los más recientes primero. 'filtro_texto' busca (sin distinguir
+    mayúsculas) en el COD base, la observación y el solicitante.
+    """
+    ultimo = {}
+    for doc in listar_documentos():  # ordenados por id: el último de cada clave gana
+        ultimo[tuple(doc[k] for k in _CAMPOS_IDENTIDAD)] = doc
+    docs = list(ultimo.values())
+    for doc in docs:
+        doc["cod_base"] = "-".join(doc[k] for k in _CAMPOS_IDENTIDAD)
+    if filtro_texto:
+        f = filtro_texto.strip().casefold()
+        docs = [d for d in docs if f in " ".join(
+            (d["cod_base"], d.get("observacion") or "", d.get("solicitante") or "")).casefold()]
+    docs.sort(key=lambda d: d["id"], reverse=True)
+    return docs
+
+
+def obtener_documento_base(cod_base):
+    """Último registro del documento cuyo COD sin ESTADO es 'cod_base'
+    (11 partes unidas por guion), o None si no existe."""
+    cod_base = (cod_base or "").strip().upper()
+    if not cod_base:
+        return None
+    for doc in listar_documentos_base():
+        if doc["cod_base"].upper() == cod_base:
+            return doc
+    return None
 
 
 def eliminar_documento(cod):

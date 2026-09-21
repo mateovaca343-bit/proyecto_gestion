@@ -28,7 +28,11 @@ def _cargar_datos():
     if os.path.isfile(RUTA_AJUSTES):
         try:
             with open(RUTA_AJUSTES, "r", encoding="utf-8") as f:
-                return json.load(f)
+                datos = json.load(f)
+            # Un JSON válido que no sea un objeto (p. ej. una lista) hacía
+            # fallar después con AttributeError en '.get'.
+            if isinstance(datos, dict):
+                return datos
         except (json.JSONDecodeError, OSError):
             pass
     return {}
