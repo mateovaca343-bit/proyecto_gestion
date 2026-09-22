@@ -264,6 +264,8 @@ class GestorDocumentalApp(tk.Tk):
         self.var_codigo_preview = tk.StringVar(value="(complete los campos)")
         ttk.Label(frame_codigo, textvariable=self.var_codigo_preview, style="Cod.TLabel").pack(
             side="left", padx=(6, 0))
+        ttk.Button(frame_codigo, text="Copiar código", command=self._copiar_codigo_preview).pack(
+            side="left", padx=(10, 0))
 
         frame_botones = ttk.Frame(barra_inferior)
         frame_botones.pack(fill="x")
@@ -330,22 +332,34 @@ class GestorDocumentalApp(tk.Tk):
         frame_archivo = ttk.LabelFrame(contenedor, text="1. Archivo a incorporar y carpeta destino", padding=8)
         frame_archivo.pack(fill="x", pady=(0, 8))
 
+        # Modo "solo código": genera y registra el COD sin incorporar
+        # ningún archivo al repositorio (p. ej. para un documento físico
+        # o uno que se agregará más adelante).
+        self.var_solo_codigo = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            frame_archivo, text="Generar únicamente el código (sin agregar ningún archivo)",
+            variable=self.var_solo_codigo, command=self._al_cambiar_solo_codigo,
+        ).pack(anchor="w", pady=(0, 6))
+
         fila_origen = ttk.Frame(frame_archivo)
         fila_origen.pack(fill="x", pady=(0, 6))
         ttk.Label(fila_origen, text="Archivo:", width=14).pack(side="left")
         self.var_ruta = tk.StringVar()
-        ttk.Entry(fila_origen, textvariable=self.var_ruta, state="readonly").pack(
-            side="left", fill="x", expand=True)
-        ttk.Button(fila_origen, text="Examinar...", command=self._elegir_archivo).pack(side="left", padx=(6, 0))
+        self.entrada_ruta = ttk.Entry(fila_origen, textvariable=self.var_ruta, state="readonly")
+        self.entrada_ruta.pack(side="left", fill="x", expand=True)
+        self.boton_examinar = ttk.Button(fila_origen, text="Examinar...", command=self._elegir_archivo)
+        self.boton_examinar.pack(side="left", padx=(6, 0))
 
         fila_destino = ttk.Frame(frame_archivo)
         fila_destino.pack(fill="x")
         ttk.Label(fila_destino, text="Guardar en:", width=14).pack(side="left")
         self.var_carpeta_destino = tk.StringVar(value=ajustes.cargar_carpeta_destino())
-        ttk.Entry(fila_destino, textvariable=self.var_carpeta_destino, state="readonly").pack(
-            side="left", fill="x", expand=True)
-        ttk.Button(fila_destino, text="Cambiar carpeta...", command=self._elegir_carpeta_destino).pack(
-            side="left", padx=(6, 0))
+        self.entrada_carpeta_destino = ttk.Entry(fila_destino, textvariable=self.var_carpeta_destino,
+                                                  state="readonly")
+        self.entrada_carpeta_destino.pack(side="left", fill="x", expand=True)
+        self.boton_carpeta_destino = ttk.Button(fila_destino, text="Cambiar carpeta...",
+                                                 command=self._elegir_carpeta_destino)
+        self.boton_carpeta_destino.pack(side="left", padx=(6, 0))
 
         self.texto_analisis = tk.Text(contenedor, height=6, wrap="word", state="disabled",
                                        background="#F4F6F8", relief="flat")
@@ -426,13 +440,13 @@ class GestorDocumentalApp(tk.Tk):
 
         ttk.Label(frame_meta, text="Solicitante:").grid(row=0, column=0, sticky="w")
         self.var_solicitante = tk.StringVar()
-        ttk.Entry(frame_meta, textvariable=self.var_solicitante, width=30).grid(
-            row=1, column=0, sticky="ew", padx=(0, 12))
+        self.entrada_solicitante = ttk.Entry(frame_meta, textvariable=self.var_solicitante, width=30)
+        self.entrada_solicitante.grid(row=1, column=0, sticky="ew", padx=(0, 12))
 
         ttk.Label(frame_meta, text="Fecha (D/M/AAAA):").grid(row=0, column=1, sticky="w")
         self.var_fecha = tk.StringVar()
-        ttk.Entry(frame_meta, textvariable=self.var_fecha, width=15).grid(
-            row=1, column=1, sticky="w", padx=(0, 12))
+        self.entrada_fecha = ttk.Entry(frame_meta, textvariable=self.var_fecha, width=15)
+        self.entrada_fecha.grid(row=1, column=1, sticky="w", padx=(0, 12))
 
         ttk.Label(frame_meta, text="Observación:").grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.texto_observacion = tk.Text(frame_meta, height=2, wrap="word")
@@ -532,6 +546,45 @@ class GestorDocumentalApp(tk.Tk):
             return
         self.var_carpeta_destino.set(carpeta)
         ajustes.guardar_carpeta_destino(carpeta)
+
+    def _copiar_codigo_preview(self):
+        cod = self.var_codigo_preview.get()
+        if not cod or cod.startswith("("):
+            messagebox.showinfo("Nada que copiar", "Complete primero los campos del código.")
+            return
+        self.clipboard_clear()
+        self.clipboard_append(cod)
+        self.update()
+
+    def _al_cambiar_solo_codigo(self):
+        """Al activar 'solo código' se limpia y bloquea la selección de
+        archivo/carpeta destino y los campos que NO forman parte del
+        código (clasificación, tipo AI, solicitante, fecha, observación),
+        porque no se piden en este modo."""
+        if self.var_solo_codigo.get():
+            self.ruta_archivo = None
+            self.metadatos_pdf = None
+            self.var_ruta.set("")
+            self.texto_analisis.configure(state="normal")
+            self.texto_analisis.delete("1.0", "end")
+            self.texto_analisis.configure(state="disabled")
+            self.boton_examinar.configure(state="disabled")
+            self.boton_carpeta_destino.configure(state="disabled")
+
+            self.combos["clasificacion"].set_habilitado(False)
+            self.combos["tipo_ai"].set_habilitado(False)
+            self.entrada_solicitante.configure(state="disabled")
+            self.entrada_fecha.configure(state="disabled")
+            self.texto_observacion.configure(state="disabled")
+        else:
+            self.boton_examinar.configure(state="normal")
+            self.boton_carpeta_destino.configure(state="normal")
+
+            self.combos["clasificacion"].set_habilitado(True)
+            self.combos["tipo_ai"].set_habilitado(True)
+            self.entrada_solicitante.configure(state="normal")
+            self.entrada_fecha.configure(state="normal")
+            self.texto_observacion.configure(state="normal")
 
     def _analizar_archivo(self):
         if not self.ruta_archivo or not os.path.isfile(self.ruta_archivo):
@@ -708,8 +761,10 @@ class GestorDocumentalApp(tk.Tk):
         self.var_codigo_preview.set(preview["cod"])
 
     def _registrar_documento(self):
-        if not self.ruta_archivo or not os.path.isfile(self.ruta_archivo):
-            messagebox.showwarning("Falta el archivo", "Seleccione primero el archivo a incorporar.")
+        solo_codigo = self.var_solo_codigo.get()
+        if not solo_codigo and (not self.ruta_archivo or not os.path.isfile(self.ruta_archivo)):
+            messagebox.showwarning("Falta el archivo", "Seleccione primero el archivo a incorporar, "
+                                    "o marque \"Generar únicamente el código\".")
             return
 
         doc_base = self._doc_base_seleccionado()
@@ -734,32 +789,60 @@ class GestorDocumentalApp(tk.Tk):
         fecha = self.var_fecha.get().strip()
         observacion = self.texto_observacion.get("1.0", "end").strip()
 
-        if not (mes and estado and clasificacion and tipo_ai and solicitante and fecha):
+        if solo_codigo:
+            if not (mes and estado):
+                messagebox.showwarning("Datos incompletos", "Complete Mes y Estado.")
+                return
+        elif not (mes and estado and clasificacion and tipo_ai and solicitante and fecha):
             messagebox.showwarning("Datos incompletos",
                                     "Complete Mes, Estado, Clasificación, Tipo AI, Solicitante y Fecha.")
             return
 
         self._actualizar_preview_codigo()
         cod_preview = self.var_codigo_preview.get()
-        if not messagebox.askyesno("Confirmar registro", f"¿Registrar el documento con el código:\n\n{cod_preview}?"):
+        pregunta = (f"¿Generar y registrar únicamente el código:\n\n{cod_preview}\n\n"
+                    "(no se incorporará ningún archivo)?" if solo_codigo else
+                    f"¿Registrar el documento con el código:\n\n{cod_preview}?")
+        if not messagebox.askyesno("Confirmar registro", pregunta):
             return
 
-        nombre_original = os.path.basename(self.ruta_archivo)
-        carpeta_destino = self.var_carpeta_destino.get() or STORAGE_DIR
-
-        # El archivo (y, si es PDF, su Título interno = COD) se guarda desde
-        # db.py con nombre temporal y solo pasa al nombre final cuando el
-        # registro en la base fue exitoso; así nunca se pisa ni se borra el
-        # archivo de otro documento ya registrado.
         datos = dict(
             unidad=valores["unidad"], area=valores["area"], departamento=valores["departamento"],
             tipo_proyecto=valores["tipo_proyecto"], proyecto=valores["proyecto"], fase=valores["fase"],
             disciplina=valores["disciplina"], tipo_documento=valores["tipo_documento"], anio=valores["anio"],
             mes=mes, estado=estado, clasificacion=clasificacion, tipo_ai=tipo_ai, solicitante=solicitante,
-            fecha=fecha, observacion=observacion, nombre_original=nombre_original,
+            fecha=fecha, observacion=observacion,
             version_de=doc_base["cod"] if doc_base else None,
         )
 
+        if solo_codigo:
+            try:
+                cod_generado = db.registrar_solo_codigo(datos)
+            except ValueError as e:
+                messagebox.showerror("No se pudo registrar", str(e))
+                return
+
+            self.clipboard_clear()
+            self.clipboard_append(cod_generado)
+            self.update()
+
+            matriz_ok = self._exportar_matriz_seguro() is not None
+            self._refrescar_documentos()
+            mensaje = (f"Código generado y registrado: {cod_generado}\n\n"
+                       "(no se incorporó ningún archivo; el código se copió al portapapeles)\n\n")
+            mensaje += "La matriz Excel fue actualizada." if matriz_ok else "La matriz Excel NO se pudo actualizar."
+            messagebox.showinfo("Código generado", mensaje)
+            self._limpiar_formulario()
+            return
+
+        nombre_original = os.path.basename(self.ruta_archivo)
+        carpeta_destino = self.var_carpeta_destino.get() or STORAGE_DIR
+        datos["nombre_original"] = nombre_original
+
+        # El archivo (y, si es PDF, su Título interno = COD) se guarda desde
+        # db.py con nombre temporal y solo pasa al nombre final cuando el
+        # registro en la base fue exitoso; así nunca se pisa ni se borra el
+        # archivo de otro documento ya registrado.
         try:
             resultado = db.registrar_documento_con_archivo(datos, self.ruta_archivo, carpeta_destino)
         except ValueError as e:
@@ -772,7 +855,11 @@ class GestorDocumentalApp(tk.Tk):
         matriz_ok = self._exportar_matriz_seguro() is not None
         self._refrescar_documentos()
 
-        mensaje = (f"Código generado: {resultado['cod']}\n\n"
+        self.clipboard_clear()
+        self.clipboard_append(resultado["cod"])
+        self.update()
+
+        mensaje = (f"Código generado: {resultado['cod']}  (copiado al portapapeles)\n\n"
                    f"Archivo guardado en:\n{resultado['ruta_archivo']}\n\n")
         if resultado["titulo_pdf_actualizado"] is False:
             mensaje += "Aviso: no se pudo actualizar el título interno del PDF; se copió sin modificar.\n\n"
@@ -786,6 +873,14 @@ class GestorDocumentalApp(tk.Tk):
         self.ruta_archivo = None
         self.metadatos_pdf = None
         self.var_ruta.set("")
+        self.var_solo_codigo.set(False)
+        self.boton_examinar.configure(state="normal")
+        self.boton_carpeta_destino.configure(state="normal")
+        self.entrada_solicitante.configure(state="normal")
+        self.entrada_fecha.configure(state="normal")
+        self.texto_observacion.configure(state="normal")
+        self.combos["clasificacion"].set_habilitado(True)
+        self.combos["tipo_ai"].set_habilitado(True)
         self.texto_analisis.configure(state="normal")
         self.texto_analisis.delete("1.0", "end")
         self.texto_analisis.configure(state="disabled")

@@ -552,7 +552,7 @@ def previsualizar_codigo(datos):
             "es_nueva_version": bool((datos.get("version_de") or "").strip())}
 
 
-def registrar_documento(datos):
+def registrar_documento(datos, requiere_metadatos=True):
     """
     datos: dict con las llaves unidad, area, departamento, tipo_proyecto,
     proyecto, fase, disciplina, tipo_documento, anio, mes, estado,
@@ -570,14 +570,24 @@ def registrar_documento(datos):
     construye el COD. Lanza ValueError si los datos no son válidos o el COD
     ya existe.
 
+    'requiere_metadatos' controla si clasificación, tipo AI, solicitante y
+    fecha son obligatorios. Con False (usado por registrar_solo_codigo) no
+    forman parte del COD, así que se guardan vacíos si no vienen: solo se
+    exigen los campos que sí componen el código.
+
     Además, si el registro queda con ESTADO "Aprobado", la versión anterior
     del MISMO documento (mismas 11 partes) que también esté "Aprobada" pasa
     automáticamente a "Obsoleto" (se actualiza su ESTADO y su COD).
     """
     datos = dict(datos)
-    for llave in ("clasificacion", "tipo_ai", "solicitante", "fecha", "ruta_archivo"):
-        if not str(datos.get(llave, "")).strip():
-            raise ValueError(f"Falta el dato '{llave}'.")
+    if requiere_metadatos:
+        for llave in ("clasificacion", "tipo_ai", "solicitante", "fecha"):
+            if not str(datos.get(llave, "")).strip():
+                raise ValueError(f"Falta el dato '{llave}'.")
+    else:
+        for llave in ("clasificacion", "tipo_ai", "solicitante", "fecha", "observacion"):
+            datos.setdefault(llave, "")
+    datos.setdefault("ruta_archivo", "")
     ident, estado_final, cod = _calcular_codigo(datos)
     datos.update(ident)
     secuencial = ident["secuencial"]
@@ -742,6 +752,27 @@ def registrar_documento_con_archivo(datos, ruta_origen, carpeta_destino):
 
     return {"cod": cod_final, "ruta_archivo": ruta_final,
             "titulo_pdf_actualizado": titulo_actualizado, "aviso": aviso}
+
+
+def registrar_solo_codigo(datos):
+    """
+    Genera y registra el COD en la base SIN incorporar ningún archivo al
+    repositorio (no copia ni mueve nada). Sirve para reservar/generar un
+    código de forma manual, por ejemplo para un documento físico o uno
+    que se incorporará más adelante. 'ruta_archivo' queda vacío ("") en
+    el registro; se puede completar después llamando a
+    _actualizar_ruta_archivo si el archivo se agrega más tarde.
+
+    'datos' solo necesita los campos que componen el código: unidad,
+    area, departamento, tipo_proyecto, proyecto, fase, disciplina,
+    tipo_documento, anio, mes, estado (o 'version_de'). Clasificación,
+    tipo AI, solicitante y fecha no son obligatorios aquí porque no
+    forman parte del COD; si no vienen, se guardan vacíos.
+
+    Devuelve el COD generado (str). Lanza ValueError si los datos no son
+    válidos o el COD ya existe.
+    """
+    return registrar_documento(dict(datos, ruta_archivo="", nombre_original=""), requiere_metadatos=False)
 
 
 def listar_documentos(filtro_texto=None):

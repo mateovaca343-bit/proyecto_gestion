@@ -399,6 +399,75 @@ def registrar_nuevo_documento():
 
 
 # --------------------------------------------------------------------------
+# Flujo: generar únicamente el código (sin incorporar ningún archivo)
+# --------------------------------------------------------------------------
+def generar_solo_codigo():
+    """
+    Genera y registra un código (COD) sin incorporar ningún archivo al
+    repositorio. Útil para reservar/generar un código, por ejemplo para
+    un documento físico o uno que se incorporará más adelante.
+    """
+    titulo("GENERAR ÚNICAMENTE EL CÓDIGO (SIN ARCHIVO)")
+
+    doc_base = elegir_documento_base()
+
+    if doc_base:
+        unidad, area, departamento = doc_base["unidad"], doc_base["area"], doc_base["departamento"]
+        tipo_proyecto, proyecto, fase = doc_base["tipo_proyecto"], doc_base["proyecto"], doc_base["fase"]
+        disciplina, tipo_documento = doc_base["disciplina"], doc_base["tipo_documento"]
+        anio, mes = doc_base["anio"], doc_base["mes"]
+        print(f"\nSe heredan del documento {doc_base['cod_base']}: unidad, área, departamento, "
+              "tipo de proyecto, proyecto, fase, disciplina, tipo de documento, año y mes.")
+    else:
+        unidad = elegir_de_catalogo("unidad", "UNIDAD")
+        area = elegir_de_catalogo("area", "ÁREA")
+        departamento = elegir_de_catalogo("departamento", "DEPARTAMENTO")
+        tipo_proyecto = elegir_de_catalogo("tipo_proyecto", "TIPO DE PROYECTO")
+        proyecto = elegir_de_catalogo("proyecto", "PROYECTO")
+        fase = elegir_de_catalogo("fase", "FASE")
+        disciplina = elegir_de_catalogo("disciplina", "DISCIPLINA")
+        tipo_documento = elegir_de_catalogo("tipo_documento", "TIPO DOCUMENTO")
+
+        hoy = datetime.now()
+        anio = pedir_anio(f"{hoy.year % 100:02d}")
+        mes = elegir_mes(sugerencia=f"{hoy.month:02d}")
+
+    estado = elegir_de_catalogo("estado", "ESTADO")
+
+    datos = dict(
+        unidad=unidad, area=area, departamento=departamento, tipo_proyecto=tipo_proyecto,
+        proyecto=proyecto, fase=fase, disciplina=disciplina, tipo_documento=tipo_documento,
+        anio=anio, mes=mes, estado=estado,
+        version_de=doc_base["cod"] if doc_base else None,
+    )
+
+    try:
+        preview = db.previsualizar_codigo(datos)
+    except ValueError as e:
+        print(f"\n[ERROR] {e}")
+        return
+    print(f"\nSecuencial: {preview['secuencial']}")
+    print(f"Estado (versión) a generar: {preview['estado']}")
+    print(f"Código a generar: {preview['cod']}")
+
+    confirmar = input("\n¿Confirmar? Se registrará el código SIN incorporar ningún archivo (S/N): ").strip().lower()
+    if confirmar != "s":
+        print("Cancelado.")
+        return
+
+    try:
+        cod = db.registrar_solo_codigo(datos)
+    except ValueError as e:
+        print(f"\n[ERROR] {e}")
+        return
+
+    print(f"\n✔ Código generado y registrado: {cod}")
+    print("  (no se incorporó ningún archivo; copie el código de esta línea)")
+    if exportar_matriz_seguro():
+        print("✔ Matriz Excel actualizada.")
+
+
+# --------------------------------------------------------------------------
 # Flujo: listar / buscar documentos
 # --------------------------------------------------------------------------
 def listar_o_buscar_documentos():
@@ -553,24 +622,27 @@ def menu_principal():
     while True:
         titulo("SISTEMA DE GESTIÓN DOCUMENTAL")
         print("1. Registrar nuevo documento")
-        print("2. Listar / buscar documentos")
-        print("3. Gestionar catálogos")
-        print("4. Exportar / actualizar matriz Excel")
-        print("5. Eliminar documento")
-        print("6. Salir")
+        print("2. Generar únicamente el código (sin archivo)")
+        print("3. Listar / buscar documentos")
+        print("4. Gestionar catálogos")
+        print("5. Exportar / actualizar matriz Excel")
+        print("6. Eliminar documento")
+        print("7. Salir")
         opcion = input("\nSeleccione una opción: ").strip()
 
         if opcion == "1":
             registrar_nuevo_documento()
         elif opcion == "2":
-            listar_o_buscar_documentos()
+            generar_solo_codigo()
         elif opcion == "3":
-            gestionar_catalogos()
+            listar_o_buscar_documentos()
         elif opcion == "4":
-            exportar_matriz_flujo()
+            gestionar_catalogos()
         elif opcion == "5":
-            eliminar_documento_flujo()
+            exportar_matriz_flujo()
         elif opcion == "6":
+            eliminar_documento_flujo()
+        elif opcion == "7":
             print("Hasta luego.")
             break
         else:
