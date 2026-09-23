@@ -117,9 +117,9 @@ def exportar_matriz(path=None):
     # ANCHO DE COLUMNAS
     anchos_por_nombre = {
         "N.º": 5, "UNIDAD": 8, "ÁREA": 8, "DEPARTAMENTO": 12,
-        "TIPO DE PROYECTO": 14, "PROYECTO": 10, "FASE": 8, "DISCIPLINA": 10,
-        "TIPO DOCUMENTO": 14, "AÑO": 6, "MES": 6, "SECUENCIAL": 10, "ESTADO": 8,
-        "COD": 40, "CLASIFICACIÓN": 12, "TIPO AI": 9, "SOLICITANTE": 20,
+        "TIPO DE PROYECTO": 14, "PROYECTO": 11, "FASE": 8, "DISCIPLINA": 11,
+        "TIPO DOCUMENTO": 14, "AÑO": 6, "MES": 6, "SECUENCIAL": 12, "ESTADO": 8,
+        "COD": 44, "CLASIFICACIÓN": 14, "TIPO AI": 9, "SOLICITANTE": 20,
         "FECHA": 12, "OBSERVACIÓN": 40,
     }
     for idx, nombre_columna in enumerate(COLUMNAS_MATRIZ, start=1):

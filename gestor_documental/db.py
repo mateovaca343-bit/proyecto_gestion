@@ -29,16 +29,16 @@ El programa no puede deducir por sí solo si un archivo es un documento nuevo
 o una versión de otro (dos informes distintos del mismo mes tienen los mismos
 campos): lo indica quien registra, o lo sugiere el COD que el archivo ya traiga.
 
-Versión del ESTADO: para cualquier letra distinta de "Aprobado", el número es
-el siguiente libre de esa letra dentro del documento (R1, A1, R2, ...). Para
-"Aprobado" siempre es "<letra>1".
+Versión del ESTADO: el número de versión es UNA sola secuencia por documento,
+sin importar la letra (R1, O2, A3, R4, ...); es siempre el mayor número ya
+usado en cualquier versión del documento, más 1.
 
 Regla de obsolescencia automática (confirmada por el usuario):
 Al registrar una versión con ESTADO "Aprobado", la versión anterior del MISMO
 documento (mismas 11 partes) que también esté "Aprobada" cambia
-automáticamente a ESTADO "Obsoleto" (p. ej. de "A1" a "O1"), y su COD se
-regenera para reflejarlo. Un documento distinto (otro secuencial) nunca se ve
-afectado.
+automáticamente a ESTADO "Obsoleto", conservando su propio número de versión
+(p. ej. de "A1" a "O1", o de "A3" a "O3"), y su COD se regenera para
+reflejarlo. Un documento distinto (otro secuencial) nunca se ve afectado.
 """
 
 import os
@@ -289,17 +289,19 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
     dentro de su DOCUMENTO (las 11 partes: ver la identidad en el docstring
     del módulo).
 
-    - "Aprobado": siempre "<letra>1" (p. ej. "A1"). La versión anterior
-      aprobada pasa a "Obsoleta" automáticamente al registrar (ver
-      'registrar_documento' / '_marcar_documento_como_obsoleto').
-    - Cualquier otra letra: el número siguiente al mayor ya usado con esa
-      letra en este documento. Ejemplo: R1 -> A1 -> R2 (y no "R1" otra vez,
-      que repetiría el COD y fallaría).
+    El número de versión es UNA sola secuencia para todo el documento, sin
+    importar la letra de estado: es el mayor número ya usado en CUALQUIER
+    versión de este documento (cualquier letra), más 1. Así, por ejemplo,
+    si el documento ya tiene O1, O2 y O3 (en cualquier orden de letras),
+    la siguiente versión —aunque sea "Aprobado"— es "A4", no "A1". Esto
+    evita repetir un número (y por tanto el COD) entre distintas letras.
+
+    Excepción: si la letra es "Aprobado", la versión anterior aprobada del
+    mismo documento pasa a "Obsoleta" automáticamente al registrar (ver
+    'registrar_documento' / '_marcar_documento_como_obsoleto'), pero
+    conserva su propio número de versión: solo cambia su letra.
     """
     estado_letra = (estado_letra or "").strip().upper()
-
-    if estado_letra == _letra_aprobado():
-        return f"{estado_letra}1"
 
     conn = get_conn()
     try:
@@ -313,9 +315,8 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
 
     mayor = 0
     for f in filas:
-        letra, numero = _descomponer_estado(f["estado"])
-        if letra == estado_letra:
-            mayor = max(mayor, numero)
+        _letra, numero = _descomponer_estado(f["estado"])
+        mayor = max(mayor, numero)
     return f"{estado_letra}{mayor + 1}"
 
 
@@ -431,20 +432,22 @@ def _marcar_documento_como_obsoleto(doc):
     es PDF, reescribe su título interno) para que coincida con el nuevo
     COD; ver '_renombrar_archivo_a_nuevo_cod'. Devuelve el nuevo COD.
 
-    El número de versión de "Obsoleto" (O1, O2, ...) se calcula
-    probando secuencialmente hasta encontrar uno cuyo COD resultante no
-    choque con ningún COD ya existente en la base (en vez de basarse
-    solo en el último registro del grupo, que puede repetirse si ya
-    hay más de un documento pasando a obsoleto). Esto evita el error
-    'UNIQUE constraint failed: documentos.cod'.
+    Como el número de versión es una sola secuencia por documento (ver
+    generar_version_estado), este documento conserva SU PROPIO número:
+    solo cambia la letra (p. ej. "A2" -> "O2"), nunca se le asigna un
+    número nuevo. Aun así, por seguridad, si ese COD ya estuviera en uso
+    por otro registro (no debería ocurrir con la numeración unificada) se
+    prueba con el siguiente número libre para no romper la restricción
+    UNIQUE de 'documentos.cod'.
 
     Además, la conexión se cierra siempre (éxito o error) y se revierte
     ante cualquier fallo, para no dejar la base de datos bloqueada.
     """
     letra_obsoleto = _letra_obsoleto()
+    _letra_actual, numero_propio = _descomponer_estado(doc["estado"])
     conn = get_conn()
     try:
-        numero = 1
+        numero = numero_propio or 1
         while True:
             estado_obsoleto = f"{letra_obsoleto}{numero}"
             cod_obsoleto = construir_codigo(
