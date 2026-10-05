@@ -18,10 +18,10 @@ esas 11 partes y solo cambian en el ESTADO.
 
 Regla de secuencial (confirmada por el usuario):
 - Documento NUEVO: el secuencial es el mayor ya usado con la misma combinación
-  UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO
-  DOCUMENTO+AÑO+MES, más 1 (001 si es el primero). Por lo tanto aumenta con
-  cada documento distinto y se reinicia a 001 cada mes y para cada tipo de
-  documento.
+  UNIDAD+ÁREA+DEPARTAMENTO+TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+AÑO+MES
+  (SIN el tipo de documento), más 1 (001 si es el primero). Por lo tanto
+  aumenta con cada documento distinto, también cuando es de otro tipo de
+  documento, y se reinicia a 001 solo cada mes.
 - NUEVA VERSIÓN de un documento existente (dato 'version_de' = COD de
   cualquiera de sus registros): hereda las 11 partes del original (incluidos
   AÑO, MES y SECUENCIAL); solo se calcula el nuevo ESTADO.
@@ -29,9 +29,13 @@ El programa no puede deducir por sí solo si un archivo es un documento nuevo
 o una versión de otro (dos informes distintos del mismo mes tienen los mismos
 campos): lo indica quien registra, o lo sugiere el COD que el archivo ya traiga.
 
-Versión del ESTADO: el número de versión es UNA sola secuencia por documento,
-sin importar la letra (R1, O2, A3, R4, ...); es siempre el mayor número ya
-usado en cualquier versión del documento, más 1.
+Número del ESTADO (ciclo de aprobación): el número que acompaña a la letra
+NO sube con cada versión; solo sube después de un "Aprobado". Todas las
+versiones previas a la aprobación comparten el mismo número (B1, R1, A1) y,
+una vez aprobado el documento, la siguiente versión abre un nuevo ciclo con el
+número siguiente (B2, R2, A2) que se mantiene hasta la próxima aprobación.
+Ejemplo (mismo documento, mismo secuencial 001):
+    ...-001-B1  ->  ...-001-R1  ->  ...-001-A1  ->  ...-001-B2  ->  ...-001-R2  ->  ...-001-A2
 
 Regla de obsolescencia automática (confirmada por el usuario):
 Al registrar una versión con ESTADO "Aprobado", la versión anterior del MISMO
@@ -242,8 +246,11 @@ def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase
     """
     Secuencial (3 dígitos: 001, 002, ...) para un documento NUEVO: el mayor
     secuencial ya usado con la misma combinación UNIDAD+ÁREA+DEPARTAMENTO+
-    TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+TIPO DOCUMENTO+AÑO+MES, más 1.
-    Empieza en 001 y se reinicia cada mes y para cada tipo de documento.
+    TIPO DE PROYECTO+PROYECTO+FASE+DISCIPLINA+AÑO+MES, más 1. El tipo de
+    documento NO forma parte del grupo: un documento de otro tipo recibe el
+    siguiente número. Empieza en 001 y se reinicia solo cada mes.
+    ('tipo_documento' se sigue recibiendo para no cambiar la firma, pero ya
+    no interviene en el cálculo.)
 
     Una NUEVA VERSIÓN de un documento existente no llama a esta función:
     conserva el secuencial del original (ver registrar_documento).
@@ -258,17 +265,17 @@ def generar_secuencial(unidad, area, departamento, tipo_proyecto, proyecto, fase
             SELECT MAX(CAST(secuencial AS INTEGER)) AS max_sec
             FROM documentos
             WHERE unidad=? AND area=? AND departamento=? AND tipo_proyecto=? AND proyecto=?
-              AND fase=? AND disciplina=? AND tipo_documento=? AND anio=? AND mes=?
+              AND fase=? AND disciplina=? AND anio=? AND mes=?
             """,
             (unidad, area, departamento, tipo_proyecto, proyecto, fase, disciplina,
-             tipo_documento, anio, mes),
+             anio, mes),
         ).fetchone()
     finally:
         conn.close()
     siguiente = (fila["max_sec"] or 0) + 1
     if siguiente > 999:
         raise ValueError("Se alcanzó el secuencial máximo (999) para esta combinación de "
-                         "UNIDAD…TIPO DOCUMENTO, AÑO y MES.")
+                         "UNIDAD…DISCIPLINA, AÑO y MES.")
     return f"{siguiente:03d}"
 
 
@@ -285,23 +292,26 @@ def _descomponer_estado(estado_valor):
 def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, fase,
                             disciplina, tipo_documento, anio, mes, secuencial, estado_letra):
     """
-    Calcula el ESTADO final (letra + número de versión) para un registro
-    dentro de su DOCUMENTO (las 11 partes: ver la identidad en el docstring
-    del módulo).
+    Calcula el ESTADO final (letra + número) para un registro dentro de su
+    DOCUMENTO (las 11 partes: ver la identidad en el docstring del módulo).
 
-    El número de versión es UNA sola secuencia para todo el documento, sin
-    importar la letra de estado: es el mayor número ya usado en CUALQUIER
-    versión de este documento (cualquier letra), más 1. Así, por ejemplo,
-    si el documento ya tiene O1, O2 y O3 (en cualquier orden de letras),
-    la siguiente versión —aunque sea "Aprobado"— es "A4", no "A1". Esto
-    evita repetir un número (y por tanto el COD) entre distintas letras.
+    El número NO aumenta con cada versión: es el número del ciclo de
+    aprobación en curso y solo sube cuando el documento ya fue aprobado.
+        número = (mayor número entre las versiones ya aprobadas del
+                  documento) + 1
+    Una versión "ya aprobada" es la que tiene hoy la letra de Aprobado o la
+    de Obsoleto (al aparecer una nueva aprobación, la anterior pasa de "A"
+    a "O" conservando su número; ver '_marcar_documento_como_obsoleto').
 
-    Excepción: si la letra es "Aprobado", la versión anterior aprobada del
-    mismo documento pasa a "Obsoleta" automáticamente al registrar (ver
-    'registrar_documento' / '_marcar_documento_como_obsoleto'), pero
-    conserva su propio número de versión: solo cambia su letra.
+    Ejemplo: B1, R1, A1 (aprobado) -> B2, R2, A2 (aprobado) -> B3 ...
+    Un documento sin ninguna aprobación todavía siempre usa el número 1.
+
+    Si una nueva versión "Aprobado" llega justo después de otra aprobada
+    (sin pasos intermedios) también abre un ciclo nuevo (A1 -> A2) y la
+    anterior pasa a "Obsoleto" (O1) al registrar.
     """
     estado_letra = (estado_letra or "").strip().upper()
+    letras_aprobadas = {_letra_aprobado(), _letra_obsoleto()}
 
     conn = get_conn()
     try:
@@ -313,11 +323,12 @@ def generar_version_estado(unidad, area, departamento, tipo_proyecto, proyecto, 
     finally:
         conn.close()
 
-    mayor = 0
+    ultimo_aprobado = 0
     for f in filas:
-        _letra, numero = _descomponer_estado(f["estado"])
-        mayor = max(mayor, numero)
-    return f"{estado_letra}{mayor + 1}"
+        letra, numero = _descomponer_estado(f["estado"])
+        if letra in letras_aprobadas:
+            ultimo_aprobado = max(ultimo_aprobado, numero)
+    return f"{estado_letra}{ultimo_aprobado + 1}"
 
 
 def _letra_estado_por_nombre(nombre_objetivo):
@@ -539,6 +550,13 @@ def _calcular_codigo(datos):
     estado_final = generar_version_estado(
         *[ident[k] for k in _CAMPOS_IDENTIDAD], datos["estado"])
     cod = construir_codigo(*[ident[k] for k in _CAMPOS_IDENTIDAD], estado_final)
+    # Con el número ligado al ciclo de aprobación, repetir una letra antes de
+    # que llegue el aprobado (p. ej. dos "R" seguidas) produciría un COD ya usado.
+    if obtener_documento_por_cod(cod) is not None:
+        raise ValueError(
+            f"El código {cod} ya existe: este documento ya tiene una versión con ese "
+            f"ESTADO en el ciclo actual (el número solo cambia después de un Aprobado)."
+        )
     return ident, estado_final, cod
 
 
@@ -562,7 +580,7 @@ def registrar_documento(datos, requiere_metadatos=True):
     clasificacion, tipo_ai, solicitante, fecha, observacion, ruta_archivo,
     nombre_original.
     'estado' debe venir como la LETRA elegida del catálogo (p. ej. "A"),
-    sin número: el número de versión se calcula aquí mismo (ver
+    sin número: el número del ciclo de aprobación se calcula aquí mismo (ver
     generar_version_estado) y NUNCA lo decide quien llama a esta función,
     igual que ocurre con el secuencial.
     Documento NUEVO (sin 'version_de'): asigna un secuencial nuevo (ver
