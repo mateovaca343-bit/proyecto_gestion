@@ -1,0 +1,3475 @@
+{
+"tipos": [
+[
+"Datos e información",
+"DI",
+"Conjunto de datos en cualquier formato, generados, procesados, almacenados o transmitidos por la Corporación, incluye base de datos, repositorios documentales, contratos, normativas, informes, entre otros."
+],
+[
+"Dato Personal",
+"DP",
+"Cualquier información vinculada o que pueda asociarse a una o varias personas naturales determinadas o determinables. Por su naturaleza los datos pueden ser públicos, semiprivados, privados o sensibles."
+],
+[
+"Aplicaciones",
+"AP",
+"Software utilizado para soportar los procesos organizacionales, tales como sistemas de información, programas, aplicaciones web, sistemas operativos, herramientas de oficina, aplicaciones desarrolladas (interna o contratada), entre otros."
+],
+[
+"Equipos informáticos",
+"EI",
+"Dispositivos físicos utilizados para el procesamiento de información, como  servidores, estaciones de trabajo, laptop, impresoras, dispositivos móviles, teléfonos IP), entre otros."
+],
+[
+"Redes de comunicación",
+"RC",
+"Infraestructura de conectividad que permita el intercambio de información, incluyendo  routers, switches, concentradores, y otros dispositivos de red."
+],
+[
+"Soportes de información",
+"SI",
+"Medios físicos o digitales para el almacenamiento de datos, como discos duros, cintas de respaldo, dispositivos USB, almacenamiento en la nube, entre otros."
+],
+[
+"Servicios",
+"SE",
+"Los procesos de negocio de la Corporación que ofrece al interno de la misma o a la ciudadanía. Como por ejemplo, servicios de\ninternet, servicios de correo, servicio de telecomunicaciones, servicio de la cadena de suministros del sector eléctrico, servicios de integración entre aplicaciones, bases de datos (servicios web)."
+],
+[
+"Equipamiento auxiliar",
+"EA",
+"Activos que brindan soporte a los sistemas de información, tales como sistemas de climatización, sistemas de alimentación ininterrumpida (UPS), sistema de respaldos eléctrico, entre otros."
+],
+[
+"Instalaciones",
+"IN",
+"infraestructura física donde se alojan los sistemas y activos de información tales como centros de datos, oficinas, edificios y espacios de almacenamiento."
+],
+[
+"Personal",
+"PE",
+"Recursos humanos que tienen acceso o gestionan información, incluyendo personal interno, contratistas y terceros."
+],
+[
+"Activos intangibles",
+"AI",
+"Elementos no físicos como la reputación, propiedad intelectual, licencias, conocimiento organizacional y marca institucional."
+],
+[
+"Hardware industrial",
+"HI",
+"Equipos utilizados en entornos operativos, tales como  PLC (Controladores Lógicos Programables), IED (Dispositivos Electrónicos Inteligentes), RTU (Unidades Terminales Remotas), sensores, actuadores, estaciones de operación, servidores industriales, entre otros."
+],
+[
+"Sistemas y aplicaciones industriales",
+"AI",
+"Software utilizado para el control y supervisión de procesos como sistemas  SCADA, herramientas de desarrollo de HMI, sistemas de control distribuido (DCS), aplicativos desarrollados, sistemas operativos, firmware de dispositivos, y otras plataformas industriales."
+],
+[
+"Redes de comunicación industrial",
+"RI",
+"Infraestructura de comunicaciones utilizada en entornos operativos, incluyendo redes industriales, protocolos especializados (Modbus, DNP3, IEC 61850), switches industriales, gateways y otros dispositivos."
+],
+[
+"Instalaciones Operativas",
+"IO",
+"Infraestructura física donde se desarrollan los procesos industriales, como plantas, subestaciones, centros de control, instalaciones eléctricas, entre otros."
+],
+[
+"Personal Operativo",
+"PO",
+"Personal encargado de la operación, monitoreo y mantenimiento de los sistemas industriales, esta categoría se encuentra tanto la plantilla propia de la organización como el personal subcontratado, y, en general, todos aquellos que tengan acceso de una manera u otra a la industria."
+]
+],
+"unidades": [
+[
+"CORPORATIVO",
+"MAT"
+],
+[
+"COCA CODO SINCLAIR",
+"CCS"
+],
+[
+"TRANSELECTRIC",
+"TRA"
+],
+[
+"CELEC SUR",
+"CSR"
+],
+[
+"GENSUR",
+"GRS"
+],
+[
+"HIDRONACIÓN",
+"HNA"
+],
+[
+"HIDROAGOYÁN",
+"HAG"
+],
+[
+"ELECTROGUAYAS",
+"EGU"
+],
+[
+"TERMOGASMACHALA",
+"TGM"
+],
+[
+"TERMOMANABÍ",
+"TMA"
+],
+[
+"TERMOPICHINCHA",
+"TPI"
+],
+[
+"TERMOESMERALDAS",
+"TES"
+]
+],
+"procesos": [
+"M21.P01 Planificación y desarrollo de la estrategia corporativa",
+"M21.P02 Gestión de gobierno corporativo",
+"M21.P03 Medición y control del desempeño empresarial",
+"M22.P01 Gestión de la planificación operativa corporativa",
+"M22.P02 Gestión de Datos y Servicios de Información Analítica",
+"M22.P03 Gestión por procesos",
+"M22.P04 Gestión de la calidad corporativa",
+"M22.P05 Gestión del cambio organizacional",
+"M22.P06 Gestión de portafolio, programas y proyectos",
+"M23.P01 Gestión de riesgos",
+"M23.P02 Gestión de la seguridad de la información",
+"M23.P03 Gestión del control interno",
+"M23.P04 Gestión Antisoborno",
+"M24.P01 Planificación de la estrategia de la comunicación",
+"M24.P02 Gestión de la comunicación interna",
+"M24.P03 Gestión de la comunicación externa",
+"M24.P04 Gestión de imagen y producción audiovisual",
+"M25.P01 Patrocinio judicial y administrativo",
+"M25.P02 Asesoría y consulta legal",
+"M25.P03 Gestión de convenios y contratos no regulados por contratación pública",
+"M25.P04 Gestión de reuniones directivas y socialización de políticas",
+"M25.P05 Elaboración de contratos y gestión de garantías",
+"M25.P06 Ejecución de contratos",
+"M26.P01 Gestión de Estudios de prospección, prefactibilidad y factibilidad de proyectos de infraestructura eléctrica de generación.",
+"M26.P02 Planificación de la expasión de la infraestructura de Transmisión",
+"M26.P03 Planificación de la expansión de la infraestructura de Telecomunicaciones",
+"M26.P04 Gestión de Estudios energéticos y eléctricos para la expansión de infraestructura eléctrica (Alternativas).",
+"M27.P01 Elaboración de Estudios y diseños definitivos de proyectos de infraestructura eléctrica y telecomunicaciones",
+"M27.P02 Gestión de Desarrollo y construcción de proyectos de infraestructura eléctrica y telecomunicaciones",
+"M27.P03 Gestión de Seguimiento y control de la construcción de proyectos de infraestructura eléctrica y telecomunicaciones",
+"M27.P04 Gestión del Cierre de la construcción de proyectos de infraestructura eléctrica y telecomunicaciones",
+"M28.P01 Planificación de la operación",
+"M28.P02 Programación de la operación",
+"M28.P03 Ejecución y supervisión de la operación",
+"M28.P04 Evaluación y análisis post operativo",
+"M28.P05 Gestión de las transacciones comerciales",
+"M28.P06 Gestión y monitoreo del control químico",
+"M28.P07 Evaluación del control químico",
+"M29.P01 Planificación del mantenimiento",
+"M29.P02 Programación del mantenimiento",
+"M29.P03 Ejecución del mantenimiento",
+"M29.P04 Evaluación de la funcionalidad de los activos",
+"M29.P05 Evaluación de la gestión de mantenimiento",
+"M29.P06 Desarrollo de la innovación y mejora de la funcionalidad",
+"M29.P07 Desarrollo de auditorías de gestión de mantenimiento",
+"M30.P01 Gestión de innovación",
+"M30.P02 Gestión de nuevos negocios y con capacidad asociativa",
+"M30.P03 Seguimiento y control de la gestión de innovación y nuevos negocios",
+"M31.P01 Gestión de Contratación",
+"M31.P02 Gestión de los recursos de la cadena de suministro",
+"M31.P03 Administración de la Planificación de Existencias de inventario",
+"M31.P04 Gestión de catálogo de existencias de inventario",
+"M31.P05 Gestión de Existencias de inventario",
+"M32.P01 Planificación de la gestión social y ambiental y responsabilidad corporativa",
+"M32.P02 Ejecución de la responsabilidad social corporativa",
+"M32.P03 Ejecución de la gestión social",
+"M32.P04 Ejecución de la gestión ambiental",
+"M32.P05 Evaluación de la responsabilidad corporativa y de la gestión social y ambiental",
+"M32.P06 Gestión de manejo de Cuencas Hidrográficas",
+"M32.P07 Gestión del Cambio Climático",
+"M32.P08 Gestión de la seguridad laboral",
+"M32.P09 Gestión de la salud ocupacional",
+"M32.P10 Gestión de incidentes, accidentes y enfermedades ocupacionales",
+"M33.P01 Gestión del presupuesto y proyecciones",
+"M33.P02 Gestión del efectivo",
+"M33.P03 Gestión del financiamiento",
+"M33.P04 Gestión de cuentas por pagar",
+"M33.P05 Gestión de la contabilidad",
+"M33.P06 Gestión del cumplimiento tributario",
+"M33.P07 Estudio de costos de servicios y tarifas",
+"M33.P08 Comercialización, posventa y atención al cliente",
+"M34.P01 Gestión de gobierno y estrategia de Tecnología",
+"M34.P02 Gestión de arquitecturas de tecnología empresarial",
+"M34.P03 Gestionar las Operaciones de Tecnología",
+"M34.P04 Gestión de Aplicaciones",
+"M34.P05 Gestión del Gobierno de Datos e Interoperabilidad",
+"M34.P06 Gestión de Servicios Tecnológicos",
+"M34.P07 Gestión de la Seguridad Informática",
+"M35.P01 Gestión de la vinculación del talento humano.",
+"M35.P02 Gestión del desarrollo del personal",
+"M35.P03 Planificación y administración de talento humano",
+"M35.P04 Gestión de nómina",
+"M36.P01 Gestión de infraestructura administrativa",
+"M36.P02 Gestión vehicular",
+"M36.P03 Gestión de servicios complementarios",
+"M36.P04 Gestión documental y archivo",
+"M36.P05 Gestión de seguros",
+"M36.P06 Gestión de la planificación de los bienes de propiedad, planta & equipo, activos intangibles y bienes de control administrativo.",
+"M36.P07 Gestión de catalogación de los bienes de propiedad, planta & equipo, activos intangibles y bienes de control administrativo.",
+"M36.P08 Gestión de bienes de propiedad planta & equipo, activos intangibles, bienes de control administrativo."
+],
+"areas": [
+[
+"Auditoría Interna",
+"Corporativo",
+"DAI"
+],
+[
+"Departamento Antisoborno",
+"Corporativo",
+"DAS"
+],
+[
+"Departamento de Comunicación",
+"Corporativo",
+"DCO"
+],
+[
+"Departamento de Desarrollo de Negocios e Innovación",
+"Corporativo",
+"DNI"
+],
+[
+"Dirección Administrativa Financiera",
+"Corporativo",
+"DAF"
+],
+[
+"Departamento Administrativo",
+"Corporativo",
+"ADM"
+],
+[
+"Departamento de Activos y Bienes",
+"Corporativo",
+"AYB"
+],
+[
+"Departamento Financiero",
+"Corporativo",
+"FIN"
+],
+[
+"Dirección Centro de Servicios Compartidos",
+"Corporativo",
+"CSC"
+],
+[
+"Departamento de Servicios de Soporte Tecnológico",
+"Corporativo",
+"SST"
+],
+[
+"Departamento Servicios Administrativos",
+"Corporativo",
+"DSA"
+],
+[
+"Dirección de Abastecimientos y Logística",
+"Corporativo",
+"DAL"
+],
+[
+"Departamento de Abastecimientos",
+"Corporativo",
+"DDA"
+],
+[
+"Departamento de Logística y Despacho",
+"Corporativo",
+"DLD"
+],
+[
+"Dirección de Gestión Estratégica y Organizacional",
+"Corporativo",
+"GEO"
+],
+[
+"Departamento de Control Interno, Riesgos y Seguridad de la Información",
+"Corporativo",
+"IRS"
+],
+[
+"Departamento de Gestión del Portafolio",
+"Corporativo",
+"DGP"
+],
+[
+"Departamento de Planificación y Control de la Gestión",
+"Corporativo",
+"PCG"
+],
+[
+"Departamento de Procesos y Sistemas de Calidad",
+"Corporativo",
+"DPC"
+],
+[
+"Dirección de Planificación y Desarrollo de Proyectos de la Expansión",
+"Corporativo",
+"PPE"
+],
+[
+"Departamento de Estudios Energéticos y Eléctricos",
+"Corporativo",
+"EEE"
+],
+[
+"Departamento de Prospección de Recursos Energéticos",
+"Corporativo",
+"PRE"
+],
+[
+"Departamento de Proyectos de Expansión",
+"Corporativo",
+"DPR"
+],
+[
+"Dirección de Producción",
+"Corporativo",
+"DPR"
+],
+[
+"Departamento de Mantenimiento",
+"Corporativo",
+"PDM"
+],
+[
+"Departamento de Operación",
+"Corporativo",
+"PRO"
+],
+[
+"Dirección de Responsabilidad Social, Gestión Ambiental, y Seguridad y Salud Ocupacional",
+"Corporativo",
+"RGS"
+],
+[
+"Departamento de Responsabilidad Social y Gestión Ambiental",
+"Corporativo",
+"RSG"
+],
+[
+"Departamento de Seguridad Industrial y Salud Ocupacional",
+"Corporativo",
+"ISO"
+],
+[
+"Dirección de Talento Humano",
+"Corporativo",
+"DTA"
+],
+[
+"Departamento de Administración de Talento Humano",
+"Corporativo",
+"ATH"
+],
+[
+"Departamento de Desarrollo de Talento Humano",
+"Corporativo",
+"DTH"
+],
+[
+"Dirección de Tecnología Corporativa",
+"Corporativo",
+"DTC"
+],
+[
+"Departamento de Aplicaciones de Negocios",
+"Corporativo",
+"ADN"
+],
+[
+"Departamento de Aplicaciones Técnicas",
+"Corporativo",
+"DAT"
+],
+[
+"Departamento de Infraestructura Corporativa y Seguridad Informática",
+"Corporativo",
+"IYC"
+],
+[
+"Departamento de Planificación, Proyectos y Arquitectura Tecnológica",
+"Corporativo",
+"PAT"
+],
+[
+"Dirección Jurídica",
+"Corporativo",
+"DJU"
+],
+[
+"Departamento de Asesoría y Contratos",
+"Corporativo",
+"DAC"
+],
+[
+"Departamento de Patrocinio Jurídico",
+"Corporativo",
+"AJP"
+],
+[
+"Secretaría General",
+"Corporativo",
+"SGE"
+],
+[
+"Gerencia General",
+"Corporativo",
+"GGE"
+],
+[
+"CSR Gerencia Unidad de Negocio CELEC SUR",
+"Celec Sur",
+"GUN"
+],
+[
+"CSR Adquisiciones",
+"Celec Sur",
+"ADQ"
+],
+[
+"CSR Gestión Social y Ambiental",
+"Celec Sur",
+"GSA"
+],
+[
+"CSR Inventarios y Bodegas",
+"Celec Sur",
+"INB"
+],
+[
+"CSR Seguridad y Salud Laboral",
+"Celec Sur",
+"SSL"
+],
+[
+"CSR Servicios Generales",
+"Celec Sur",
+"SGE"
+],
+[
+"CSR Subgerencia de Administración",
+"Celec Sur",
+"ADM"
+],
+[
+"CSR Subgerencia de Finanzas",
+"Celec Sur",
+"FIN"
+],
+[
+"CSR Contabilidad",
+"Celec Sur",
+"CON"
+],
+[
+"CSR Presupuesto",
+"Celec Sur",
+"PRS"
+],
+[
+"CSR Tesorería",
+"Celec Sur",
+"TSR"
+],
+[
+"CSR Subgerencia de Gestión Organizacional",
+"Celec Sur",
+"GOR"
+],
+[
+"CSR Programación, Seguimiento y Calidad",
+"Celec Sur",
+"PSC"
+],
+[
+"CSR Tecnología de la Información y Comunicación",
+"Celec Sur",
+"TIC"
+],
+[
+"CSR Subgerencia de Producción",
+"Celec Sur",
+"PRO"
+],
+[
+"CSR Central Alazán",
+"Celec Sur",
+"ALZ"
+],
+[
+"CSR Central Mazar",
+"Celec Sur",
+"MAZ"
+],
+[
+"CSR Mantenimiento Eléctrico y Electrónico Mazar",
+"Celec Sur",
+"MEZ"
+],
+[
+"CSR Mantenimiento Mecánico Mazar",
+"Celec Sur",
+"MMZ"
+],
+[
+"CSR Operación Mazar",
+"Celec Sur",
+"OPZ"
+],
+[
+"CSR Central Minas San Francisco",
+"Celec Sur",
+"MSF"
+],
+[
+"CSR Mantenimiento Civil Minas San Francisco",
+"Celec Sur",
+"MCF"
+],
+[
+"CSR Mantenimiento Eléctrico y Electrónico Minas San Francisco",
+"Celec Sur",
+"MEE"
+],
+[
+"CSR Mantenimiento Mecánico Minas San Francisco",
+"Celec Sur",
+"MMF"
+],
+[
+"CSR Operación Minas San Francisco",
+"Celec Sur",
+"OPE"
+],
+[
+"CSR Central Molino",
+"Celec Sur",
+"MOL"
+],
+[
+"CSR Mantenimiento Civil Molino",
+"Celec Sur",
+"MCM"
+],
+[
+"CSR Mantenimiento Eléctrico y Electrónico Molino",
+"Celec Sur",
+"MEM"
+],
+[
+"CSR Mantenimiento Mecánico Molino",
+"Celec Sur",
+"MMM"
+],
+[
+"CSR Operación Molino",
+"Celec Sur",
+"OPM"
+],
+[
+"CSR Central Sopladora",
+"Celec Sur",
+"SOP"
+],
+[
+"CSR Mantenimiento Civil Sopladora",
+"Celec Sur",
+"MCS"
+],
+[
+"CSR Mantenimiento Eléctrico y Electrónico Sopladora",
+"Celec Sur",
+"MES"
+],
+[
+"CSR Mantenimiento Mecánico Sopladora",
+"Celec Sur",
+"MMS"
+],
+[
+"CSR Operación Sopladora",
+"Celec Sur",
+"OPS"
+],
+[
+"CSR Ingeniería de Mantenimiento y Producción",
+"Celec Sur",
+"IMP"
+],
+[
+"CSR Programación y Control Producción",
+"Celec Sur",
+"PYC"
+],
+[
+"CSR Subgerencia de Proyecto Cardenillo",
+"Celec Sur",
+"CAR"
+],
+[
+"CSR Subgerencia de Proyecto Minas San Francisco",
+"Celec Sur",
+"PMF"
+],
+[
+"CSR Subgerencia de Proyectos",
+"Celec Sur",
+"PRY"
+],
+[
+"CSR Subgerencia de Proyecto Sopladora",
+"Celec Sur",
+"PSO"
+],
+[
+"CSR Equipamiento",
+"Celec Sur",
+"EQP"
+],
+[
+"CSR Obras Civiles",
+"Celec Sur",
+"OBC"
+],
+[
+"CSR Programación y Control Sopladora",
+"Celec Sur",
+"PCS"
+],
+[
+"CSR Subgerencia de Proyecto Zamora",
+"Celec Sur",
+"ZAM"
+],
+[
+"CSR Subgerencia Jurídica",
+"Celec Sur",
+"JUR"
+],
+[
+"CSR Talento Humano",
+"Celec Sur",
+"THU"
+],
+[
+"ENJ PRO Central Minas San Francisco",
+"Celec Sur",
+"CMS"
+],
+[
+"ENJ PRO CMS Mantenimiento Civil",
+"Celec Sur",
+"MCV"
+],
+[
+"ENJ PRO CMS Mantenimiento Eléctrico",
+"Celec Sur",
+"MEL"
+],
+[
+"ENJ PRO CMS Mantenimiento eléctrónico y control",
+"Celec Sur",
+"MEC"
+],
+[
+"ENJ PRO CMS Mantenimiento Mecánico",
+"Celec Sur",
+"MME"
+],
+[
+"ENJ PRO CMS Operación",
+"Celec Sur",
+"OPE"
+],
+[
+"ENJ PRO Ingeniería de Mantenimiento y producción",
+"Celec Sur",
+"IMP"
+],
+[
+"ENJ PRO IMP Ingeniería de Mantenimiento Producción Civil",
+"Celec Sur",
+"CIV"
+],
+[
+"ENJ PRO IMP Ingeniería de Mantenimiento Producción eléctrico y electrónico",
+"Celec Sur",
+"EYE"
+],
+[
+"ENJ PRO IMP Ingeniería de Mantenimiento producción mecánico",
+"Celec Sur",
+"MEC"
+],
+[
+"ENJ Proyecto Minas San Francisco",
+"Celec Sur",
+"PMS"
+],
+[
+"HAZ Produccion",
+"Celec Sur",
+"PRO"
+],
+[
+"HAZ Central Alazan",
+"Celec Sur",
+"ALZ"
+],
+[
+"HAZ CAZ Mantenimiento",
+"Celec Sur",
+"MAN"
+],
+[
+"HAZ CAZ Operacion",
+"Celec Sur",
+"OPE"
+],
+[
+"HAZ Proyecto Mazar Dudas",
+"Celec Sur",
+"PRM"
+],
+[
+"Unidad de Negocio COCA CODO SINCLAIR",
+"Coca Codo Sinclair",
+"GUN"
+],
+[
+"CCS Administrativo",
+"Coca Codo Sinclair",
+"ALDM"
+],
+[
+"CCS ADM Adquisiciones",
+"Coca Codo Sinclair",
+"ADQ"
+],
+[
+"CCS ADM Inventarios y Bodegas",
+"Coca Codo Sinclair",
+"IBO"
+],
+[
+"CCS ADM Servicios Generales",
+"Coca Codo Sinclair",
+"SGE"
+],
+[
+"CCS ADM Talento Humano",
+"Coca Codo Sinclair",
+"TTH"
+],
+[
+"CCS Comunicación",
+"Coca Codo Sinclair",
+"COM"
+],
+[
+"CCS Estudios",
+"Coca Codo Sinclair",
+"GES"
+],
+[
+"CCS Financiero",
+"Coca Codo Sinclair",
+"FIN"
+],
+[
+"CCS FIN Contabilidad",
+"Coca Codo Sinclair",
+"CON"
+],
+[
+"CCS FIN Presupuesto",
+"Coca Codo Sinclair",
+"PRO"
+],
+[
+"CCS FIN Tesorería",
+"Coca Codo Sinclair",
+"TES"
+],
+[
+"CCS Gestión Organizacional",
+"Coca Codo Sinclair",
+"GOR"
+],
+[
+"CCS GOR Programación Seguimiento y\nCalidad",
+"Coca Codo Sinclair",
+"PSC"
+],
+[
+"CCS GOR Tecnología de la Información y Comunicación",
+"Coca Codo Sinclair",
+"TIC"
+],
+[
+"CCS Gestión Social y Ambiental",
+"Coca Codo Sinclair",
+"GSA"
+],
+[
+"CCS Jurídico",
+"Coca Codo Sinclair",
+"JUR"
+],
+[
+"CCS Producción",
+"Coca Codo Sinclair",
+"PRO"
+],
+[
+"CCS Central COCA C.S",
+"Coca Codo Sinclair",
+"CCS"
+],
+[
+"CCS CCC Mantenimiento Civil",
+"Coca Codo Sinclair",
+"MTC"
+],
+[
+"CCS CCC Mantenimiento Eléctrico",
+"Coca Codo Sinclair",
+"MEE"
+],
+[
+"CCS CCC Mantenimiento\nEléctrónico",
+"Coca Codo Sinclair",
+"MEL"
+],
+[
+"CCS CCC Mantenimiento Mecánico",
+"Coca Codo Sinclair",
+"MME"
+],
+[
+"CCS CCC Operación",
+"Coca Codo Sinclair",
+"OPE"
+],
+[
+"CCS Central Manduriacu",
+"Coca Codo Sinclair",
+"CHM"
+],
+[
+"CCS CMA Mantenimiento Civil",
+"Coca Codo Sinclair",
+"MCM"
+],
+[
+"CCS CMA Mantenimiento Eléctrico\ny Electronico",
+"Coca Codo Sinclair",
+"MEE"
+],
+[
+"CCS CMA Mantenimiento\nMecánico",
+"Coca Codo Sinclair",
+"MME"
+],
+[
+"CCS CMA Operación",
+"Coca Codo Sinclair",
+"OPE"
+],
+[
+"CCS Ingeniería de Mantenimiento y\nProducción",
+"Coca Codo Sinclair",
+"IMP"
+],
+[
+"CCS IMP Ingeniería de la\nProducción",
+"Coca Codo Sinclair",
+"IPR"
+],
+[
+"CCS IMP Mantenimiento civil y\npredictivo",
+"Coca Codo Sinclair",
+"MCP"
+],
+[
+"CCS PRO Programación y control",
+"Coca Codo Sinclair",
+"PYC"
+],
+[
+"CCS Proyecto COCA CODO",
+"Coca Codo Sinclair",
+"PCS"
+],
+[
+"CCS CCO Equipamiento",
+"Coca Codo Sinclair",
+"EQP"
+],
+[
+"CCS CCO Obras Civiles",
+"Coca Codo Sinclair",
+"OCV"
+],
+[
+"CCS CCO Programación y control",
+"Coca Codo Sinclair",
+"PYC"
+],
+[
+"CCS Proyecto Quijos",
+"Coca Codo Sinclair",
+"PHQ"
+],
+[
+"CCS PQJ Equipamiento",
+"Coca Codo Sinclair",
+"EQP"
+],
+[
+"CCS PQJ Obras Civiles",
+"Coca Codo Sinclair",
+"OCV"
+],
+[
+"CCS PQJ Programación y control",
+"Coca Codo Sinclair",
+"PYC"
+],
+[
+"CCS Seguridad y Salud Laboral",
+"Coca Codo Sinclair",
+"SSL"
+],
+[
+"HTP PRO CENTRALES SARAPULLO Y ALLURIQUÍN",
+"Coca Codo Sinclair",
+"SLL"
+],
+[
+"HTP PRO MANTENIMIENTO",
+"Coca Codo Sinclair",
+"MAN"
+],
+[
+"HTP PRO MANTENIMIENTO\nCIVIL",
+"Coca Codo Sinclair",
+"SMC"
+],
+[
+"HTP PRO MANTENIMIENTO\nELÉCTRICO",
+"Coca Codo Sinclair",
+"SME"
+],
+[
+"HTP PRO MANTENIMIENTO ELECTRÓNICO",
+"Coca Codo Sinclair",
+"MEC"
+],
+[
+"HTP PRO MANTENIMIENTO\nMECÁNICO",
+"Coca Codo Sinclair",
+"SMC"
+],
+[
+"HTP PRO OPERACIÓN",
+"Coca Codo Sinclair",
+"OPE"
+],
+[
+"HTP Subgerencia de Proyecto",
+"Coca Codo Sinclair",
+"SPH"
+],
+[
+"HTP SPH Equipamiento e Integración",
+"Coca Codo Sinclair",
+"EQU"
+],
+[
+"HTP SPH Fiscalizacion",
+"Coca Codo Sinclair",
+"FIC"
+],
+[
+"HTP SPH Obras Civiles",
+"Coca Codo Sinclair",
+"OCV"
+],
+[
+"HTP SPH Programación y Control",
+"Coca Codo Sinclair",
+"PYC"
+],
+[
+"Unidad de Negocio ELECTROGUAYAS",
+"Electroguayas",
+"GUN"
+],
+[
+"EGU Administrativo",
+"Electroguayas",
+"ADM"
+],
+[
+"EGU ADM Adquisiciones",
+"Electroguayas",
+"ADQ"
+],
+[
+"EGU ADM Archivo General",
+"Electroguayas",
+"ARG"
+],
+[
+"EGU ADM Inventarios y Bodegas",
+"Electroguayas",
+"INB"
+],
+[
+"EGU ADM Seguros y Riesgos",
+"Electroguayas",
+"SYR"
+],
+[
+"EGU ADM Servicios Generales",
+"Electroguayas",
+"SGE"
+],
+[
+"EGU ADM Talento Humano",
+"Electroguayas",
+"THU"
+],
+[
+"EGU Comunicación",
+"Electroguayas",
+"COM"
+],
+[
+"EGU Financiero",
+"Electroguayas",
+"FIN"
+],
+[
+"EGU FIN Contabilidad",
+"Electroguayas",
+"CON"
+],
+[
+"EGU FIN Presupuesto",
+"Electroguayas",
+"PRE"
+],
+[
+"EGU FIN Tesorería",
+"Electroguayas",
+"TSR"
+],
+[
+"EGU Gestión Organizacional",
+"Electroguayas",
+"GOR"
+],
+[
+"EGU GOR Programación Seguimiento\ny Calidad",
+"Electroguayas",
+"PSC"
+],
+[
+"EGU GOR Proyectos - SII",
+"Electroguayas",
+"PRY"
+],
+[
+"EGU GOR Tecnología de la Información y Comunicación",
+"Electroguayas",
+"TIC"
+],
+[
+"EGU Gestión Social y Ambiental",
+"Electroguayas",
+"GSA"
+],
+[
+"EGU Jurídico",
+"Electroguayas",
+"JUR"
+],
+[
+"EGU Producción",
+"Electroguayas",
+"PRO"
+],
+[
+"EGU PRO CAS CAT",
+"Electroguayas",
+"CAT"
+],
+[
+"EGU PRO CAS CAT Control\nQuímico",
+"Electroguayas",
+"CQM"
+],
+[
+"EGU PRO CAS CAT\nMantenimiento",
+"Electroguayas",
+"CMT"
+],
+[
+"EGU PRO CAS CAT Operación",
+"Electroguayas",
+"OPE"
+],
+[
+"EGU PRO Centra Enrique García",
+"Electroguayas",
+"CEG"
+],
+[
+"EGU PRO CEG Control Químico",
+"Electroguayas",
+"CQE"
+],
+[
+"EGU PRO CEG Mantenimiento",
+"Electroguayas",
+"MAN"
+],
+[
+"EGU PRO CEG Operación",
+"Electroguayas",
+"OPE"
+],
+[
+"EGU PRO Central Gonzalo Zevallos",
+"Electroguayas",
+"CGZ"
+],
+[
+"EGU PRO CGZ Control Químico",
+"Electroguayas",
+"CQU"
+],
+[
+"EGU PRO CGZ Mantenimiento",
+"Electroguayas",
+"MAN"
+],
+[
+"EGU PRO CGZ Operación",
+"Electroguayas",
+"OPE"
+],
+[
+"EGU PRO Central Santa Elena",
+"Electroguayas",
+"CSL"
+],
+[
+"EGU PRO CSE Control Químico",
+"Electroguayas",
+"CQU"
+],
+[
+"EGU PRO CSE Mantenimiento",
+"Electroguayas",
+"MAN"
+],
+[
+"EGU PRO CSE Operación",
+"Electroguayas",
+"OPE"
+],
+[
+"EGU PRO Central Térmica Trinitaria",
+"Electroguayas",
+"CTT"
+],
+[
+"EGU PRO CTT Control Químico",
+"Electroguayas",
+"CQU"
+],
+[
+"EGU PRO CTT Mantenimiento",
+"Electroguayas",
+"MAN"
+],
+[
+"EGU PRO CTT Operación",
+"Electroguayas",
+"OPE"
+],
+[
+"EGU PRO Mantenimiento e Ingeniería de la Producción",
+"Electroguayas",
+"MIP"
+],
+[
+"EGU PRO Programación y Control",
+"Electroguayas",
+"PYC"
+],
+[
+"EGU Proyecto SERCOEL",
+"Electroguayas",
+"SCL"
+],
+[
+"EGU Seguridad y Salud Laboral",
+"Electroguayas",
+"SSL"
+],
+[
+"Unidad de Negocio GENSUR",
+"Gensur",
+"GUN"
+],
+[
+"GSR Administrativo Financiero",
+"Gensur",
+"AFI"
+],
+[
+"GSR AFI Administrativo",
+"Gensur",
+"ADM"
+],
+[
+"GSR AFI ADM Talento Humano",
+"Gensur",
+"THU"
+],
+[
+"GSR AFI Financiero",
+"Gensur",
+"FIN"
+],
+[
+"GSR Central Villonaco",
+"Gensur",
+"CVI"
+],
+[
+"GSR CVI Mantenimiento",
+"Gensur",
+"MAN"
+],
+[
+"GSR CVI Operación",
+"Gensur",
+"OPE"
+],
+[
+"GSR Comunicación",
+"Gensur",
+"COM"
+],
+[
+"GSR Contrataciones y Obras Civiles",
+"Gensur",
+"COC"
+],
+[
+"GSR Gestión Organizacional",
+"Gensur",
+"GOR"
+],
+[
+"GSR GOR Tecnología de la Información y Comunicación",
+"Gensur",
+"TIC"
+],
+[
+"GSR Gestión Social y Ambiental",
+"Gensur",
+"GSA"
+],
+[
+"GSR Ingeniería",
+"Gensur",
+"ING"
+],
+[
+"GSR Jurídico",
+"Gensur",
+"JUR"
+],
+[
+"GSR Proyecto Delsitanisagua",
+"Gensur",
+"PDT"
+],
+[
+"GSR PDT Equipamiento",
+"Gensur",
+"EQU"
+],
+[
+"GSR PDT Programación y Control",
+"Gensur",
+"PYC"
+],
+[
+"GSR Proyecto Eólico Villonaco",
+"Gensur",
+"PVI"
+],
+[
+"GSR Seguridad y Salud Laboral",
+"Gensur",
+"SSL"
+],
+[
+"GSR Subgerencia de Producción",
+"Gensur",
+"PRO"
+],
+[
+"GSR Central Delsitanisagua",
+"Gensur",
+"DLS"
+],
+[
+"GSR Delsi Mantenimiento Civil",
+"Gensur",
+"DCV"
+],
+[
+"GSR Delsi Mantenimiento Eléctrico",
+"Gensur",
+"DEL"
+],
+[
+"GSR Delsitanisagua Operación",
+"Gensur",
+"MEC"
+],
+[
+"GSR Delsi Mantenimiento Mecánico",
+"Gensur",
+"OPE"
+],
+[
+"Unidad de Negocio HIDROAGOYAN",
+"Hidroagoyan",
+"GUN"
+],
+[
+"HAG Administrativo",
+"Hidroagoyan",
+"ADM"
+],
+[
+"HAG ADM Adquisiciones",
+"Hidroagoyan",
+"ADQ"
+],
+[
+"HAG ADM Bodegas e Inventarios",
+"Hidroagoyan",
+"BIN"
+],
+[
+"HAG ADM Servicios Generales",
+"Hidroagoyan",
+"SGE"
+],
+[
+"HAG ADM Talento Humano",
+"Hidroagoyan",
+"THU"
+],
+[
+"HAG Financiero",
+"Hidroagoyan",
+"FIN"
+],
+[
+"HAG FIN Contabilidad",
+"Hidroagoyan",
+"CON"
+],
+[
+"HAG FIN Presupuesto",
+"Hidroagoyan",
+"PRE"
+],
+[
+"HAG FIN Tesorería",
+"Hidroagoyan",
+"TSR"
+],
+[
+"HAG Gestión Organizacional",
+"Hidroagoyan",
+"GOR"
+],
+[
+"HAG GOR Programación, Seguimiento\ny Calidad",
+"Hidroagoyan",
+"PSC"
+],
+[
+"HAG GOR Tecnologías de la Información y Comunicaciones",
+"Hidroagoyan",
+"TIC"
+],
+[
+"HAG Gestión Social y Ambiental",
+"Hidroagoyan",
+"GSA"
+],
+[
+"HAG Jurídico",
+"Hidroagoyan",
+"JUR"
+],
+[
+"HAG Producción",
+"Hidroagoyan",
+"PRO"
+],
+[
+"HAG PRO Central Agoyan",
+"Hidroagoyan",
+"AGY"
+],
+[
+"HAG PRO AGY Mantenimiento Eléctrico y Electrónico",
+"Hidroagoyan",
+"MEE"
+],
+[
+"HAG PRO AGY Mantenimiento Mecánico Agoyán",
+"Hidroagoyan",
+"MME"
+],
+[
+"HAG PRO AGY SFR Operación",
+"Hidroagoyan",
+"OPE"
+],
+[
+"HAG PRO Central Pucará",
+"Hidroagoyan",
+"PCR"
+],
+[
+"HAG PRO PCR Mantenimiento Electromecánico",
+"Hidroagoyan",
+"MEM"
+],
+[
+"HAG PRO PCR Operación",
+"Hidroagoyan",
+"OPE"
+],
+[
+"HAG PRO Central San Francisco",
+"Hidroagoyan",
+"SFR"
+],
+[
+"HAG PRO SFR Mantenimiento Eléctrico y Electrónico",
+"Hidroagoyan",
+"MEE"
+],
+[
+"HAG PRO SFR Mantenimiento\nMecánico",
+"Hidroagoyan",
+"MME"
+],
+[
+"HAG PRO Centro de Investigación y Recuperación de Turbinas",
+"Hidroagoyan",
+"CIR"
+],
+[
+"HAG PRO CIR Ingeniería de Recuperación Diseño y Optimización",
+"Hidroagoyan",
+"IDO"
+],
+[
+"HAG PRO CIR Manufactura y\nRecuperación",
+"Hidroagoyan",
+"MNR"
+],
+[
+"HAG PRO Ingeniería de Mantenimiento y Producción",
+"Hidroagoyan",
+"IMP"
+],
+[
+"HAG PRO IMP Ingeniería de la\nProducción",
+"Hidroagoyan",
+"IPR"
+],
+[
+"HAG PRO IMP Mantenimiento Civil y Predictivo",
+"Hidroagoyan",
+"MCP"
+],
+[
+"HAG PRO Programación y Control",
+"Hidroagoyan",
+"PGC"
+],
+[
+"HAG Seguridad y Salud Laboral",
+"Hidroagoyan",
+"SSL"
+],
+[
+"Unidad de Negocio HIDRONACION",
+"Hidronación",
+"GUN"
+],
+[
+"HNA Administrativo Financiero",
+"Hidronación",
+"AFI"
+],
+[
+"HNA AFI Administrativo",
+"Hidronación",
+"ADM"
+],
+[
+"HNA AFI Adquisiciones",
+"Hidronación",
+"ADQ"
+],
+[
+"HNA AFI Financiero",
+"Hidronación",
+"FIN"
+],
+[
+"HNA AFI Talento Humano",
+"Hidronación",
+"THU"
+],
+[
+"HNA Estudios de Proyectos",
+"Hidronación",
+"EPR"
+],
+[
+"HNA Gestión Organizacional",
+"Hidronación",
+"GOR"
+],
+[
+"HNA Gestión Social y Ambiental",
+"Hidronación",
+"GSA"
+],
+[
+"HNA Jurídico",
+"Hidronación",
+"JUR"
+],
+[
+"HNA PRO Central Baba",
+"Hidronación",
+"CBA"
+],
+[
+"HNA PRO CBA Mantenimeinto Rutinario Mecánico",
+"Hidronación",
+"MRM"
+],
+[
+"HNA PRO CBA Mantenimiento Rutinario Civil",
+"Hidronación",
+"MRC"
+],
+[
+"HNA PRO CBA Mantenimiento Rutinario Eléctrico",
+"Hidronación",
+"MRE"
+],
+[
+"HNA PRO CBA Operación",
+"Hidronación",
+"OPE"
+],
+[
+"HNA PRO Central Daule Peripa",
+"Hidronación",
+"CDP"
+],
+[
+"HNA PRO CDP Mantenimeinto Rutinario Eléctrico",
+"Hidronación",
+"MRM"
+],
+[
+"HNA PRO CDP Mantenimeinto Rutinario Mecánico",
+"Hidronación",
+"MRC"
+],
+[
+"HNA PRO CDP Mantenimiento Rutinario Civil",
+"Hidronación",
+"MRE"
+],
+[
+"HNA PRO CDP Operación",
+"Hidronación",
+"OPE"
+],
+[
+"HNA Producción",
+"Hidronación",
+"PRO"
+],
+[
+"HNA PRO Mantenimiento e Ingeniería de la Producción",
+"Hidronación",
+"MIP"
+],
+[
+"HNA PRO MIP Ingeniería de la\nProducción",
+"Hidronación",
+"IPR"
+],
+[
+"HNA PRO MIP Mantenimiento",
+"Hidronación",
+"MAN"
+],
+[
+"HNA PRO Programación y Control",
+"Hidronación",
+"PYC"
+],
+[
+"HNA Seguridad y Salud Laboral",
+"Hidronación",
+"SSL"
+],
+[
+"Unidad de Negocio TERMOESMERALDAS",
+"Termoesmeraldas",
+"GUN"
+],
+[
+"TES Administrativo",
+"Termoesmeraldas",
+"ADM"
+],
+[
+"TES ADM Adquisiciones",
+"Termoesmeraldas",
+"ADQ"
+],
+[
+"TES ADM Inventarios y Bodegas",
+"Termoesmeraldas",
+"INB"
+],
+[
+"TES ADM Servicios Generales",
+"Termoesmeraldas",
+"SGE"
+],
+[
+"TES ADM Talento Humano",
+"Termoesmeraldas",
+"THU"
+],
+[
+"TES Comunicación",
+"Termoesmeraldas",
+"COM"
+],
+[
+"TES Financiero",
+"Termoesmeraldas",
+"FIN"
+],
+[
+"TES FIN Contabilidad",
+"Termoesmeraldas",
+"CON"
+],
+[
+"TES FIN Presupuesto",
+"Termoesmeraldas",
+"PRO"
+],
+[
+"TES FIN Tesorería",
+"Termoesmeraldas",
+"TSR"
+],
+[
+"TES Gestión Organizacional",
+"Termoesmeraldas",
+"GOR"
+],
+[
+"TES GOR Programación, Seguimiento\ny Calidad",
+"Termoesmeraldas",
+"PSC"
+],
+[
+"TES GOR Tecnología de la Información y Comunicación",
+"Termoesmeraldas",
+"TIC"
+],
+[
+"TES Gestión Social y Ambiental",
+"Termoesmeraldas",
+"GSA"
+],
+[
+"TES Jurídico",
+"Termoesmeraldas",
+"JUR"
+],
+[
+"TES Producción",
+"Termoesmeraldas",
+"PRO"
+],
+[
+"TES PRO Centrales Esmeraldas",
+"Termoesmeraldas",
+"CES"
+],
+[
+"TES PRO Centrales Manabí",
+"Termoesmeraldas",
+"CMB"
+],
+[
+"TES PRO CMB Control\nQuímico",
+"Termoesmeraldas",
+"CQU"
+],
+[
+"TES PRO CMB Mantenimiento",
+"Termoesmeraldas",
+"MAN"
+],
+[
+"TES PRO CMB Operación Central Turbina Miraflores",
+"Termoesmeraldas",
+"OCT"
+],
+[
+"TES PRO CES Control Químico",
+"Termoesmeraldas",
+"CQU"
+],
+[
+"TES PRO CES Mantenimiento",
+"Termoesmeraldas",
+"MAN"
+],
+[
+"TES PRO CES Mantenimiento 2",
+"Termoesmeraldas",
+"MA2"
+],
+[
+"TES PRO CES Operación Central\nEsmeraldas",
+"Termoesmeraldas",
+"OCE"
+],
+[
+"TES PRO CES Operación Central\nEsmeraldas II",
+"Termoesmeraldas",
+"CE2"
+],
+[
+"TES PRO CES Operación Central Propicia",
+"Termoesmeraldas",
+"OCP"
+],
+[
+"TES PRO Ingeniería de la Producción",
+"Termoesmeraldas",
+"IPR"
+],
+[
+"TES PRO Programación y Control",
+"Termoesmeraldas",
+"PGC"
+],
+[
+"TES Proyecto Termoesmeraldas II",
+"Termoesmeraldas",
+"TII"
+],
+[
+"TES PRY TII Equipamiento",
+"Termoesmeraldas",
+"EQU"
+],
+[
+"TES PRY TII Obras Civiles",
+"Termoesmeraldas",
+"OCV"
+],
+[
+"TES PRY TII Programación y Control",
+"Termoesmeraldas",
+"PYC"
+],
+[
+"TES Seguridad y Salud Laboral",
+"Termoesmeraldas",
+"SLL"
+],
+[
+"Unidad de Negocio TERMOGAS MACHALA",
+"TermogasMachala",
+"GUN"
+],
+[
+"TGM Administrativo Financiero",
+"TermogasMachala",
+"AFI"
+],
+[
+"TGM AFI Administrativo",
+"TermogasMachala",
+"ADM"
+],
+[
+"TGM AFI Financiero",
+"TermogasMachala",
+"FIN"
+],
+[
+"TGM Comunicación",
+"TermogasMachala",
+"COM"
+],
+[
+"TGM Gestión Organizacional",
+"TermogasMachala",
+"GOR"
+],
+[
+"TGM Gestión Social y Ambiental",
+"TermogasMachala",
+"GSA"
+],
+[
+"TGM Jurídico",
+"TermogasMachala",
+"JUR"
+],
+[
+"TGM Producción",
+"TermogasMachala",
+"PRO"
+],
+[
+"TGM PRO Control Químico",
+"TermogasMachala",
+"CQU"
+],
+[
+"TGM PRO Ingeniería de la Producción",
+"TermogasMachala",
+"IPR"
+],
+[
+"TGM PRO Mantenimiento",
+"TermogasMachala",
+"MAN"
+],
+[
+"TGM PRO Operación",
+"TermogasMachala",
+"OPE"
+],
+[
+"TGM PRO Programación y Control",
+"TermogasMachala",
+"PYC"
+],
+[
+"TGM Proyecto Ciclo Combinado",
+"TermogasMachala",
+"PCC"
+],
+[
+"TGM PCC Equipamiento",
+"TermogasMachala",
+"EQU"
+],
+[
+"TGM PCC Obras Civiles",
+"TermogasMachala",
+"OCV"
+],
+[
+"TGM PCC Programación y Control",
+"TermogasMachala",
+"PYC"
+],
+[
+"TGM Seguridad y Salud Laboral",
+"TermogasMachala",
+"SLL"
+],
+[
+"Unidad de Negocio TERMOMANABI",
+"Termomanabí",
+"GUN"
+],
+[
+"TMA Administrativa",
+"Termomanabí",
+"ADM"
+],
+[
+"TMA ADM Adquisiciones",
+"Termomanabí",
+"ADQ"
+],
+[
+"TMA ADM Bodegas y Activos",
+"Termomanabí",
+"BYA"
+],
+[
+"TMA ADM Servicios Generales",
+"Termomanabí",
+"SGE"
+],
+[
+"TMA ADM Talento Humano",
+"Termomanabí",
+"THU"
+],
+[
+"TMA Comunicación",
+"Termomanabí",
+"COM"
+],
+[
+"TMA Financiera",
+"Termomanabí",
+"FIN"
+],
+[
+"TMA FIN Contabilidad",
+"Termomanabí",
+"CON"
+],
+[
+"TMA FIN Prespuesto",
+"Termomanabí",
+"PRO"
+],
+[
+"TMA FIN Tesorería",
+"Termomanabí",
+"TES"
+],
+[
+"TMA Gestión Organizacional",
+"Termomanabí",
+"GOR"
+],
+[
+"TMA GOR Departamento de Programación, Seguimiento y Calidad",
+"Termomanabí",
+"DOR"
+],
+[
+"TMA GOR Planeación y Control",
+"Termomanabí",
+"PYC"
+],
+[
+"TMA GOR Tecnología de la Información y Comunicación",
+"Termomanabí",
+"TIC"
+],
+[
+"TMA Gestión Social y Ambiental",
+"Termomanabí",
+"GSA"
+],
+[
+"TMA Jurídico",
+"Termomanabí",
+"JUR"
+],
+[
+"TMA Producción",
+"Termomanabí",
+"PRO"
+],
+[
+"TMA PRO Control Químico",
+"Termomanabí",
+"CQU"
+],
+[
+"TMA PRO Ingeniería",
+"Termomanabí",
+"ING"
+],
+[
+"TMA PRO Operación y Mantenimiento",
+"Termomanabí",
+"OYM"
+],
+[
+"TMA PRO OYM Mantenimiento",
+"Termomanabí",
+"MAN"
+],
+[
+"TMA PRO OYM Operación Central\nJaramijo",
+"Termomanabí",
+"OJA"
+],
+[
+"TMA PRO OYM Operación Central\nManta II",
+"Termomanabí",
+"OMA"
+],
+[
+"TMA PRO OYM Operación Central\nMiraflores",
+"Termomanabí",
+"OMI"
+],
+[
+"TMA PRO Programación de Control",
+"Termomanabí",
+"PCO"
+],
+[
+"TMA Seguridad y Salud Laboral",
+"Termomanabí",
+"SSL"
+],
+[
+"Unidad de Negocio TERMOPICHINCHA",
+"Termopichincha",
+"GUN"
+],
+[
+"TPI Administrativo",
+"Termopichincha",
+"ADM"
+],
+[
+"TPI ADM Adquisiciones",
+"Termopichincha",
+"ADQ"
+],
+[
+"TPI ADM Inventarios y Bodegas",
+"Termopichincha",
+"INB"
+],
+[
+"TPI ADM Seguros",
+"Termopichincha",
+"SEG"
+],
+[
+"TPI ADM Servicios Generales",
+"Termopichincha",
+"SGE"
+],
+[
+"TPI ADM Talento Humano",
+"Termopichincha",
+"THU"
+],
+[
+"TPI Comunicación",
+"Termopichincha",
+"COM"
+],
+[
+"TPI Financiero",
+"Termopichincha",
+"FIN"
+],
+[
+"TPI FIN Contabilidad",
+"Termopichincha",
+"CON"
+],
+[
+"TPI FIN Presupuesto",
+"Termopichincha",
+"PRE"
+],
+[
+"TPI FIN Tesorería",
+"Termopichincha",
+"TSR"
+],
+[
+"TPI Gestión de Seguridad y Salud Laboral",
+"Termopichincha",
+"SSL"
+],
+[
+"TPI Gestión Organizacional",
+"Termopichincha",
+"GOR"
+],
+[
+"TPI GOR Tecnología de la Información",
+"Termopichincha",
+"TIC"
+],
+[
+"TPI Gestión Social y Ambiental",
+"Termopichincha",
+"GSA"
+],
+[
+"TPI Jurídico",
+"Termopichincha",
+"JUR"
+],
+[
+"TPI Producción",
+"Termopichincha",
+"PRO"
+],
+[
+"TPI PRO Centrales Oriente",
+"Termopichincha",
+"COR"
+],
+[
+"TPI PRO COR Control Químico",
+"Termopichincha",
+"CQU"
+],
+[
+"TPI PRO COR Mantenimiento",
+"Termopichincha",
+"MAN"
+],
+[
+"TPI PRO COR Operación Centrales Sucumbios",
+"Termopichincha",
+"OPS"
+],
+[
+"TPI PRO COR Operación Central Jivino",
+"Termopichincha",
+"OPJ"
+],
+[
+"TPI PRO COR Operación Central Sacha",
+"Termopichincha",
+"OCS"
+],
+[
+"TPI PRO COR Operación Sistemas Orellana",
+"Termopichincha",
+"OSO"
+],
+[
+"TPI PRO Centrales Quevedo",
+"Termopichincha",
+"CQV"
+],
+[
+"TPI PRO CQV Control Químico",
+"Termopichincha",
+"CQU"
+],
+[
+"TPI PRO CQV Mantenimiento",
+"Termopichincha",
+"MAN"
+],
+[
+"TPI PRO CQV Operación Central\nBabahoyo",
+"Termopichincha",
+"OCB"
+],
+[
+"TPI PRO CQV Operación Central\nQuevedo",
+"Termopichincha",
+"OCQ"
+],
+[
+"TPI PRO Centrales Quito",
+"Termopichincha",
+"CQU"
+],
+[
+"TPI PRO CQU Mantenimiento",
+"Termopichincha",
+"MAN"
+],
+[
+"TPI PRO CQU Operación Central\nGuagopolo",
+"Termopichincha",
+"OCG"
+],
+[
+"TPI PRO CQU Operación Central\nSanta Rosa",
+"Termopichincha",
+"OSR"
+],
+[
+"TPI PRO CQU Control Químico",
+"Termopichincha",
+"CQI"
+],
+[
+"TPI PRO Ingeniería de la Producción",
+"Termopichincha",
+"IPR"
+],
+[
+"TPI PRO Programación y Control",
+"Termopichincha",
+"PGC"
+],
+[
+"TPI PRY Programación y Control",
+"Termopichincha",
+"YPC"
+],
+[
+"TPI Proyectos",
+"Termopichincha",
+"PRY"
+],
+[
+"TPI PRY Equipamiento",
+"Termopichincha",
+"EQU"
+],
+[
+"TPI PRY Obras Civiles",
+"Termopichincha",
+"OCV"
+],
+[
+"TPI Proyectos de Generación No Convencionales",
+"Termopichincha",
+"PGC"
+],
+[
+"Unidad de Negocio Transelectric",
+"Transelectric",
+"GUN"
+],
+[
+"TRA Administrativo",
+"Transelectric",
+"ADM"
+],
+[
+"TRA ADM Coordinación Administrativa Zona Sur",
+"Transelectric",
+"ZOS"
+],
+[
+"TRA Adquisiciones",
+"Transelectric",
+"ADQ"
+],
+[
+"TRA Inventarios y Bodegas",
+"Transelectric",
+"INB"
+],
+[
+"TRA Seguros",
+"Transelectric",
+"SEG"
+],
+[
+"TRA Servicios Generales",
+"Transelectric",
+"SGE"
+],
+[
+"TRA Talento Humano",
+"Transelectric",
+"THU"
+],
+[
+"TRA Comunicación",
+"Transelectric",
+"COM"
+],
+[
+"TRA Financiero",
+"Transelectric",
+"FIN"
+],
+[
+"TRA Contabilidad",
+"Transelectric",
+"CON"
+],
+[
+"TRA Presupuesto",
+"Transelectric",
+"PRE"
+],
+[
+"TRA Tesorería",
+"Transelectric",
+"TES"
+],
+[
+"TRA Gestión Organizacional",
+"Transelectric",
+"GOR"
+],
+[
+"TRA Programación Seguimiento y\nCalidad",
+"Transelectric",
+"PSC"
+],
+[
+"TRA Tecnología de la Información y Comunicación",
+"Transelectric",
+"TIC"
+],
+[
+"TRA Gestión Social y Ambiental",
+"Transelectric",
+"GSA"
+],
+[
+"TRA Jurídica",
+"Transelectric",
+"JUR"
+],
+[
+"TRA Operación y Mantenimiento",
+"Transelectric",
+"OMA"
+],
+[
+"TRA OMA Centro de Operación",
+"Transelectric",
+"OPE"
+],
+[
+"TRA Adminsitración de Scada/EMS",
+"Transelectric",
+"SCD"
+],
+[
+"TRA Centro de Control de\nTransmisión",
+"Transelectric",
+"CCT"
+],
+[
+"TRA Estudios Eléctricos",
+"Transelectric",
+"EEL"
+],
+[
+"TRA OMA Mantenimiento",
+"Transelectric",
+"MAN"
+],
+[
+"TRA Ingeniería",
+"Transelectric",
+"ING"
+],
+[
+"TRA Mantenimiento de Líneas",
+"Transelectric",
+"MLT"
+],
+[
+"TRA Mantenimiento de\nSubestaciones",
+"Transelectric",
+"MSE"
+],
+[
+"TRA OMA Programación y Control",
+"Transelectric",
+"PCO"
+],
+[
+"TRA OMA Zona Noroccidental",
+"Transelectric",
+"ZNX"
+],
+[
+"TRA OMA ZNX Mantenimiento de\nSE y LT",
+"Transelectric",
+"MSL"
+],
+[
+"TRA OMA ZNX Operación",
+"Transelectric",
+"OPE"
+],
+[
+"TRA OMA Zona Nororiental",
+"Transelectric",
+"ZNO"
+],
+[
+"TRA OMA ZNO Mantenimiento de SE y LT",
+"Transelectric",
+"MSL"
+],
+[
+"TRA OMA ZNO Operación",
+"Transelectric",
+"OPE"
+],
+[
+"TRA OMA Zona Suroccidental",
+"Transelectric",
+"ZSX"
+],
+[
+"TRA OMA ZSX Mantenimiento de SE y LT",
+"Transelectric",
+"MSL"
+],
+[
+"TRA OMA ZSX Operación",
+"Transelectric",
+"OPE"
+],
+[
+"TRA OMA Zona Suroriental",
+"Transelectric",
+"ZSO"
+],
+[
+"TRA OMA ZSO Mantenimiento de SE y LT",
+"Transelectric",
+"MSL"
+],
+[
+"TRA OMA ZSO Operación",
+"Transelectric",
+"OPE"
+],
+[
+"TRA Planeamiento de la Expansión de Transmisión",
+"Transelectric",
+"PET"
+],
+[
+"TRA Proyecto 500 kV",
+"Transelectric",
+"PRY"
+],
+[
+"TRA Proyectos de Expansión",
+"Transelectric",
+"PEX"
+],
+[
+"TRA PEX Construcciones",
+"Transelectric",
+"CNS"
+],
+[
+"TRA PEX Construcciones Zona\nCentro Oriente",
+"Transelectric",
+"ZCO"
+],
+[
+"TRA PEX Construcciones Zona\nNorte",
+"Transelectric",
+"ZON"
+],
+[
+"TRA PEX Construcciones Zona Sur",
+"Transelectric",
+"ZOS"
+],
+[
+"TRA PEX Construcciones Zona Sur\nOriental",
+"Transelectric",
+"ZSO"
+],
+[
+"TRA PEX Diseño de Líneas de Transmisión",
+"Transelectric",
+"DLT"
+],
+[
+"TRA PEX DLT Diseños Civiles",
+"Transelectric",
+"CIV"
+],
+[
+"TRA PEX DLT Diseños Eléctricos\nMecánicos",
+"Transelectric",
+"DEM"
+],
+[
+"TRA PEX Diseño de Subestaciones",
+"Transelectric",
+"DSE"
+],
+[
+"TRA PEX DSE Diseños Civiles",
+"Transelectric",
+"CIV"
+],
+[
+"TRA PEX DSE Diseños Eléctricos\nMecánicos",
+"Transelectric",
+"DEM"
+],
+[
+"TRA PEX Programación y Control",
+"Transelectric",
+"PCE"
+],
+[
+"TRA Seguridad y Salud Laboral",
+"Transelectric",
+"SSL"
+],
+[
+"TRA Servicios del SNI",
+"Transelectric",
+"SNI"
+],
+[
+"TRA Expansión de la Red",
+"Transelectric",
+"EXP"
+],
+[
+"TRA SNI Operación y Mantenimiento",
+"Transelectric",
+"SOM"
+],
+[
+"TRA SNI Mantenimiento de la Red",
+"Transelectric",
+"MAR"
+],
+[
+"TRA SNI Operación de la Red",
+"Transelectric",
+"OPR"
+]
+],
+"rto": [
+[
+"<1 hora",
+1
+],
+[
+"1-4 horas",
+2
+],
+[
+"4-24 horas",
+3
+],
+[
+"1-7 días",
+4
+],
+[
+">7 días",
+4
+]
+],
+"comb_integridad": [
+[
+"No",
+"No",
+"No",
+"No",
+1
+],
+[
+"Sí",
+"No",
+"No",
+"No",
+2
+],
+[
+"Sí",
+"No",
+"Sí",
+"No",
+3
+],
+[
+"No",
+"Sí",
+"No",
+"No",
+4
+],
+[
+"No",
+"No",
+"No",
+"Sí",
+4
+],
+[
+"Sí",
+"Sí",
+"No",
+"No",
+4
+]
+],
+"comb_confidencialidad": [
+[
+"No",
+"No",
+"No",
+"No",
+1
+],
+[
+"Sí",
+"No",
+"No",
+"No",
+2
+],
+[
+"No",
+"Sí",
+"No",
+"No",
+2
+],
+[
+"No",
+"Sí",
+"Sí",
+"No",
+3
+],
+[
+"Sí",
+"Sí",
+"No",
+"No",
+3
+],
+[
+"Sí",
+"Sí",
+"Sí",
+"Sí",
+4
+]
+],
+"comb_disponibilidad": [
+[
+">7 días",
+"No",
+"Sí",
+"No",
+0,
+1
+],
+[
+">7 días",
+"Sí",
+"Sí",
+"No",
+1,
+2
+],
+[
+">7 días",
+"No",
+"No",
+"No",
+1,
+2
+],
+[
+">7 días",
+"No",
+"Sí",
+"Sí",
+1,
+2
+],
+[
+">7 días",
+"Sí",
+"No",
+"No",
+2,
+3
+],
+[
+">7 días",
+"Sí",
+"Sí",
+"Sí",
+2,
+3
+],
+[
+">7 días",
+"No",
+"No",
+"Sí",
+2,
+3
+],
+[
+">7 días",
+"Sí",
+"No",
+"Sí",
+3,
+4
+],
+[
+"1-7 días",
+"No",
+"Sí",
+"No",
+1,
+2
+],
+[
+"1-7 días",
+"Sí",
+"Sí",
+"No",
+2,
+3
+],
+[
+"1-7 días",
+"No",
+"No",
+"No",
+2,
+3
+],
+[
+"1-7 días",
+"No",
+"Sí",
+"Sí",
+2,
+3
+],
+[
+"1-7 días",
+"Sí",
+"No",
+"No",
+3,
+4
+],
+[
+"1-7 días",
+"Sí",
+"Sí",
+"Sí",
+3,
+4
+],
+[
+"1-7 días",
+"No",
+"No",
+"Sí",
+3,
+4
+],
+[
+"1-7 días",
+"Sí",
+"No",
+"Sí",
+4,
+4
+],
+[
+"4-24 horas",
+"No",
+"Sí",
+"No",
+1,
+2
+],
+[
+"4-24 horas",
+"Sí",
+"Sí",
+"No",
+2,
+3
+],
+[
+"4-24 horas",
+"No",
+"No",
+"No",
+2,
+3
+],
+[
+"4-24 horas",
+"No",
+"Sí",
+"Sí",
+2,
+3
+],
+[
+"4-24 horas",
+"Sí",
+"No",
+"No",
+3,
+4
+],
+[
+"4-24 horas",
+"Sí",
+"Sí",
+"Sí",
+3,
+4
+],
+[
+"4-24 horas",
+"No",
+"No",
+"Sí",
+3,
+4
+],
+[
+"4-24 horas",
+"Sí",
+"No",
+"Sí",
+4,
+4
+],
+[
+"1-4 horas",
+"No",
+"Sí",
+"No",
+1,
+2
+],
+[
+"1-4 horas",
+"Sí",
+"Sí",
+"No",
+2,
+3
+],
+[
+"1-4 horas",
+"No",
+"No",
+"No",
+2,
+3
+],
+[
+"1-4 horas",
+"No",
+"Sí",
+"Sí",
+2,
+3
+],
+[
+"1-4 horas",
+"Sí",
+"No",
+"No",
+3,
+4
+],
+[
+"1-4 horas",
+"Sí",
+"Sí",
+"Sí",
+3,
+4
+],
+[
+"1-4 horas",
+"No",
+"No",
+"Sí",
+3,
+4
+],
+[
+"1-4 horas",
+"Sí",
+"No",
+"Sí",
+4,
+4
+],
+[
+"<1 hora",
+"No",
+"Sí",
+"No",
+1,
+2
+],
+[
+"<1 hora",
+"Sí",
+"Sí",
+"No",
+2,
+3
+],
+[
+"<1 hora",
+"No",
+"No",
+"No",
+2,
+3
+],
+[
+"<1 hora",
+"No",
+"Sí",
+"Sí",
+2,
+3
+],
+[
+"<1 hora",
+"Sí",
+"No",
+"No",
+3,
+4
+],
+[
+"<1 hora",
+"Sí",
+"Sí",
+"Sí",
+3,
+4
+],
+[
+"<1 hora",
+"No",
+"No",
+"Sí",
+3,
+4
+],
+[
+"<1 hora",
+"Sí",
+"No",
+"Sí",
+4,
+4
+]
+],
+"comb_clasificacion": [
+[
+1,
+1,
+1,
+"Pública",
+"Presindible"
+],
+[
+1,
+1,
+2,
+"Pública",
+"Presindible"
+],
+[
+1,
+1,
+3,
+"Pública",
+"Presindible"
+],
+[
+1,
+1,
+4,
+"Restringida",
+"Grave"
+],
+[
+1,
+2,
+1,
+"Pública",
+"Presindible"
+],
+[
+1,
+2,
+2,
+"Pública",
+"Presindible"
+],
+[
+1,
+2,
+3,
+"Pública",
+"Presindible"
+],
+[
+1,
+2,
+4,
+"Restringida",
+"Grave"
+],
+[
+1,
+3,
+1,
+"Pública",
+"Presindible"
+],
+[
+1,
+3,
+2,
+"Pública",
+"Presindible"
+],
+[
+1,
+3,
+3,
+"Pública",
+"Presindible"
+],
+[
+1,
+3,
+4,
+"Restringida",
+"Grave"
+],
+[
+1,
+4,
+1,
+"Restringida",
+"Grave"
+],
+[
+1,
+4,
+2,
+"Restringida",
+"Grave"
+],
+[
+1,
+4,
+3,
+"Restringida",
+"Grave"
+],
+[
+1,
+4,
+4,
+"Restringida",
+"Grave"
+],
+[
+2,
+1,
+1,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+1,
+2,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+1,
+3,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+1,
+4,
+"Restringida",
+"Grave"
+],
+[
+2,
+2,
+1,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+2,
+2,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+2,
+3,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+2,
+4,
+"Restringida",
+"Grave"
+],
+[
+2,
+3,
+1,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+3,
+2,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+3,
+3,
+"Uso Interno",
+"Importante"
+],
+[
+2,
+3,
+4,
+"Restringida",
+"Grave"
+],
+[
+2,
+4,
+1,
+"Restringida",
+"Grave"
+],
+[
+2,
+4,
+2,
+"Restringida",
+"Grave"
+],
+[
+2,
+4,
+3,
+"Restringida",
+"Grave"
+],
+[
+2,
+4,
+4,
+"Restringida",
+"Grave"
+],
+[
+3,
+1,
+1,
+"Restringida",
+"Grave"
+],
+[
+3,
+1,
+2,
+"Restringida",
+"Grave"
+],
+[
+3,
+1,
+3,
+"Restringida",
+"Grave"
+],
+[
+3,
+1,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+2,
+1,
+"Restringida",
+"Grave"
+],
+[
+3,
+2,
+2,
+"Restringida",
+"Grave"
+],
+[
+3,
+2,
+3,
+"Restringida",
+"Grave"
+],
+[
+3,
+2,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+3,
+1,
+"Restringida",
+"Grave"
+],
+[
+3,
+3,
+2,
+"Restringida",
+"Grave"
+],
+[
+3,
+3,
+3,
+"Restringida",
+"Grave"
+],
+[
+3,
+3,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+4,
+1,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+4,
+2,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+4,
+3,
+"Confidencial",
+"Crítico"
+],
+[
+3,
+4,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+1,
+1,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+1,
+2,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+1,
+3,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+1,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+2,
+1,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+2,
+2,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+2,
+3,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+2,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+3,
+1,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+3,
+2,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+3,
+3,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+3,
+4,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+4,
+1,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+4,
+2,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+4,
+3,
+"Confidencial",
+"Crítico"
+],
+[
+4,
+4,
+4,
+"Confidencial",
+"Crítico"
+]
+]
+}

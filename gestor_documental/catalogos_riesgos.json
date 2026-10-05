@@ -1,0 +1,12 @@
+{
+  "_nota": "Valores de ejemplo: reemplácelos por las escalas oficiales. Cada escala es [etiqueta que se escribe en el Excel, valor numérico]. El nivel = probabilidad x impacto y se clasifica con 'niveles' (hasta = producto máximo de ese nivel).",
+  "probabilidad": [["Baja", 1], ["Media", 2], ["Alta", 3]],
+  "impacto": [["Bajo", 1], ["Medio", 2], ["Alto", 3]],
+  "niveles": [
+    {"hasta": 2, "nombre": "Bajo"},
+    {"hasta": 4, "nombre": "Medio"},
+    {"hasta": 9, "nombre": "Alto"}
+  ],
+  "tratamiento": ["Mitigar", "Transferir", "Aceptar", "Evitar"],
+  "tipo_control": ["Preventivo", "Detectivo", "Correctivo"]
+}

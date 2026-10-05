@@ -7,6 +7,11 @@ Interfaz de escritorio para el mismo sistema que ya funciona por consola
 excel_matriz.py, pdf_metadata.py, config.py); esta ventana es solo una
 capa visual sobre ella.
 
+Incluye además la pestaña "Activos de información" (app_activos.PanelActivos):
+la matriz de levantamiento de activos y evaluación de riesgos, cuyos activos se
+eligen de los documentos registrados en la base de datos (unidad, área, código
+y descripción salen de la base; ver integracion.py).
+
 Ejecutar con:
     python3 gui.py
 
@@ -28,6 +33,7 @@ import excel_matriz
 import pdf_metadata
 import codigo_parser
 import ajustes
+from app_activos import PanelActivos
 from config import MESES, STORAGE_DIR
 
 COLOR_HEADER = "#1F4E78"
@@ -190,8 +196,11 @@ class GestorDocumentalApp(tk.Tk):
         super().__init__()
         db.init_db()
 
-        self.title("Sistema de Gestión Documental")
-        self.geometry("980x680")
+        self.title("Sistema de Gestión Documental y Activos de Información")
+        # tamaño adaptado a la pantalla (en portátiles la ventana no debe salirse)
+        ancho = min(1180, self.winfo_screenwidth() - 40)
+        alto = min(860, self.winfo_screenheight() - 90)
+        self.geometry(f"{ancho}x{alto}+10+10")
         self.minsize(760, 480)
 
         estilo = ttk.Style(self)
@@ -203,7 +212,8 @@ class GestorDocumentalApp(tk.Tk):
                           font=("Segoe UI", 13, "bold"), padding=10)
         estilo.configure("Cod.TLabel", font=("Consolas", 11, "bold"))
 
-        encabezado = ttk.Label(self, text="Sistema de Gestión Documental", style="Header.TLabel", anchor="center")
+        encabezado = ttk.Label(self, text="Sistema de Gestión Documental y Activos de Información",
+                               style="Header.TLabel", anchor="center")
         encabezado.pack(fill="x")
 
         self.notebook = ttk.Notebook(self)
@@ -212,10 +222,16 @@ class GestorDocumentalApp(tk.Tk):
         self.tab_registrar = ttk.Frame(self.notebook)
         self.tab_documentos = ttk.Frame(self.notebook)
         self.tab_catalogos = ttk.Frame(self.notebook)
+        self.tab_activos = PanelActivos(self.notebook)
 
         self.notebook.add(self.tab_registrar, text="Registrar documento")
         self.notebook.add(self.tab_documentos, text="Documentos")
+        self.notebook.add(self.tab_activos, text="Activos de información")
         self.notebook.add(self.tab_catalogos, text="Catálogos")
+        # La matriz de activos se prepara al abrir su pestaña, y cada vez que
+        # se vuelve a ella recarga los documentos de la base (pudieron
+        # registrarse o eliminarse en las otras pestañas).
+        self.notebook.bind("<<NotebookTabChanged>>", self._al_cambiar_pestana)
 
         self.ruta_archivo = None
         self.metadatos_pdf = None
@@ -225,6 +241,10 @@ class GestorDocumentalApp(tk.Tk):
         self._construir_tab_catalogos()
 
         self._refrescar_documentos()
+
+    def _al_cambiar_pestana(self, _evento=None):
+        if self.notebook.select() == str(self.tab_activos):
+            self.tab_activos.activar()
 
     def report_callback_exception(self, exc, val, tb):
         """Tkinter, por defecto, solo imprime en consola los errores dentro
@@ -1009,7 +1029,9 @@ class GestorDocumentalApp(tk.Tk):
                 "Eliminar documento",
                 f"¿Eliminar definitivamente este documento?\n\n{cod}{detalle}\n\n"
                 "Se borrará el registro de la base de datos, el archivo del repositorio "
-                "y desaparecerá de la matriz Excel. Esta acción no se puede deshacer."):
+                "y desaparecerá de la matriz Excel. Esta acción no se puede deshacer.\n\n"
+                "Si el documento está en la matriz de activos, su fila se conserva y se "
+                "marcará como «No está en la base de datos»."):
             return
 
         ruta_archivo = db.eliminar_documento(cod)

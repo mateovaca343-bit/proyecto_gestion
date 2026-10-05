@@ -75,3 +75,20 @@ def cargar_carpeta_excel():
 
 def guardar_carpeta_excel(carpeta):
     return _guardar_dato("carpeta_excel", carpeta)
+
+# Archivo de la matriz de activos de información (Excel de 2 hojas)
+NOMBRE_MATRIZ_ACTIVOS = "Matriz_Activos_Informacion.xlsx"
+
+
+def cargar_ruta_activos():
+    """Ruta del Excel de la matriz de activos. Si el usuario eligió uno y su
+    carpeta sigue existiendo se usa ese; si no, el archivo por defecto junto
+    al programa."""
+    ruta = _cargar_datos().get("ruta_matriz_activos")
+    if ruta and os.path.isdir(os.path.dirname(ruta)):
+        return ruta
+    return os.path.join(BASE_DIR, NOMBRE_MATRIZ_ACTIVOS)
+
+
+def guardar_ruta_activos(ruta):
+    return _guardar_dato("ruta_matriz_activos", ruta)
