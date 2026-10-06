@@ -1,5 +1,6 @@
 gestor_documental.db
 matriz_documental.xlsx
+Matriz_Activos_Informacion.xlsx
 ajustes_usuario.json
 storage/*
 !storage/.gitkeep

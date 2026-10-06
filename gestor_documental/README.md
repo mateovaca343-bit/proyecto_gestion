@@ -1,190 +1,151 @@
-# Sistema de Gestión Documental
+# Sistema de Gestión Documental y Activos de Información
 
-Centraliza la información de archivos institucionales mediante:
+Aplicación de escritorio (Python + Tkinter) que centraliza los documentos de la
+Dirección en una base de datos, les asigna un **código único (COD)**, mantiene
+la **matriz documental** en Excel y permite levantar la **Matriz de Activos de
+Información y Evaluación de Riesgos** (formato M23.P02.IG03-IO01-MAT-01-F01)
+a partir de esos mismos documentos.
 
-- **Base de datos** SQLite (`gestor_documental.db`) — fuente de verdad.
-- **Matriz documental en Excel** (`matriz_documental.xlsx`) — con
-  encabezado institucional, tabla nativa de Excel (filtros desplegables
-  por columna y filas con bandas alternadas), reconstruida automáticamente
-  desde la base de datos cada vez que se registra un documento.
-- **Aplicación en Python** — dos formas de usarla, ambas comparten la
-  misma base de datos y catálogos:
-  - `gui.py` — **interfaz gráfica de escritorio** (Tkinter): formulario
-    con menús desplegables, selector de archivo, y una tabla de
-    documentos registrados.
-  - `main.py` — menú de consola (texto), útil para servidores sin
-    entorno gráfico o para automatizar.
-- **Carpeta de archivos codificados** — cada archivo incorporado se
-  guarda ahí renombrado con su código único (COD). Por defecto es
-  `storage/` dentro del proyecto, pero **se puede elegir cualquier
-  carpeta** (botón "Cambiar carpeta..." en la interfaz gráfica, o la
-  pregunta "Carpeta destino" en la consola) y el sistema recuerda la
-  última que usaste para la próxima vez (se guarda en
-  `ajustes_usuario.json`).
-
-## 1. Instalación
+## Inicio rápido
 
 ```bash
-pip install -r requirements.txt
+pip install openpyxl pillow pypdf
+python gui.py
 ```
 
-(`openpyxl` y `pypdf`; el resto usa librería estándar de Python 3.
-Tkinter —para la interfaz gráfica— viene incluido con Python en Windows
-y macOS. En Linux, si `python3 gui.py` da error de que no existe el
-módulo `tkinter`, instala el paquete del sistema:
-`sudo apt install python3-tk` en Debian/Ubuntu, o
-`sudo dnf install python3-tkinter` en Fedora.)
+Tkinter viene incluido con Python en Windows y macOS. En Linux puede requerir
+`sudo apt install python3-tk` (Debian/Ubuntu) o `sudo dnf install python3-tkinter` (Fedora).
 
-## 2. Ejecución
+La primera vez se crean solos la base de datos (`gestor_documental.db`) y la
+carpeta `storage/`. La matriz de activos se crea al abrir su pestaña (el
+programa pregunta antes).
 
-**Interfaz gráfica:**
+## Qué hace
+
+La ventana principal tiene cuatro pestañas:
+
+| Pestaña | Para qué sirve |
+|---|---|
+| **Registrar documento** | Incorpora un archivo, genera su COD, lo renombra y lo guarda en la carpeta destino. También permite generar solo el código (sin archivo). |
+| **Documentos** | Busca, abre y elimina documentos registrados. Exporta la matriz documental en Excel. |
+| **Activos de información** | Matriz de activos (hoja 1) y análisis, evaluación y tratamiento de riesgos (hoja 2). |
+| **Catálogos** | Agrega o elimina valores de los catálogos (unidad, área, fase, tipo de documento, etc.). |
+
+### Código del documento (COD)
+
+```
+UNIDAD-ÁREA-DEPARTAMENTO-TIPO_PROYECTO-PROYECTO-FASE-DISCIPLINA-TIPO_DOCUMENTO-AÑO-MES-SECUENCIAL-ESTADO
+Ejemplo: MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001-A1
+```
+
+- **Secuencial**: se calcula solo. Aumenta con cada documento nuevo del mismo
+  grupo (unidad…disciplina, año y mes) y se reinicia cada mes.
+- **Nueva versión**: hereda las 11 primeras partes del documento original y
+  solo cambia el ESTADO.
+- **Número del ESTADO**: indica el ciclo de aprobación (B1 → R1 → A1 → B2 → R2 → A2).
+  Solo sube después de un "Aprobado".
+- **Obsolescencia automática**: al aprobar una versión nueva, la aprobada
+  anterior pasa a Obsoleto (A1 → O1) y su archivo se renombra.
+- Si el archivo ya trae un COD en su nombre o en el título del PDF, se detecta
+  y se precargan los campos (`codigo_parser.py`).
+- En los PDF, el título interno (`/Title`) se reemplaza por el COD.
+
+### Matriz de activos de información
+
+Cada documento registrado es un activo de información. En la pestaña
+*1. Identificación y propiedad* se elige el documento de la base de datos y
+se llenan solos:
+
+| Campo de la matriz | Origen en la base de datos |
+|---|---|
+| Unidad de negocio | Nombre del catálogo `unidad` |
+| Dirección / Departamento / Área | Nombres de `area` y `departamento` |
+| Código de activo | COD del documento |
+| Descripción | Observación del documento |
+
+También se proponen el **tipo de activo** (según el Tipo AI del documento) y el
+**nombre**. El resto se completa a mano:
+
+- **Valoración C/I/D**: se responden 12 preguntas. La confidencialidad, la
+  integridad, la disponibilidad, el total, la clasificación y la importancia
+  se calculan solos con `catalogos.json`.
+- **Continuidad, acceso y ubicación**: campos de texto libre.
+- **Riesgos (hoja 2)**: una fila por activo con amenaza, vulnerabilidad,
+  probabilidad, impacto y tratamiento. El nivel de riesgo actual y el residual
+  se calculan con `catalogos_riesgos.json`.
+
+Un documento solo puede tener una fila en la matriz. Como el COD cambia con
+cada versión, la lista *Activos registrados* indica si cada fila está al día:
+
+- **Sí**: coincide con la base de datos.
+- **Actualizar**: hay una versión más reciente o cambió la observación. Use
+  **Sincronizar con base de datos** (actualiza también la hoja 2).
+- **No**: el documento ya no existe en la base. La fila se conserva.
+
+## Estructura del proyecto
+
+```
+gui.py                     Ventana principal (punto de entrada)
+main.py                    Versión de consola (solo gestión documental)
+app_activos.py             Pestaña de la matriz de activos (PanelActivos); también se ejecuta sola
+integracion.py             Puente base de datos → matriz de activos
+db.py                      Base SQLite: catálogos, secuencial, COD, versiones, registro
+config.py                  Rutas, columnas de la matriz y catálogos iniciales
+ajustes.py                 Preferencias del usuario (carpetas y rutas recordadas)
+codigo_parser.py           Detección de un COD existente y sugerencia del tipo de documento
+pdf_metadata.py            Lectura y escritura de metadatos de PDF
+excel_matriz.py            Exporta la matriz documental (Excel)
+activos_core.py            Cálculos y lectura/escritura de la hoja 1 de activos
+riesgos_core.py            Lectura/escritura de la hoja 2 (riesgos)
+generar_matriz_activos.py  Crea el Excel de activos vacío con el formato oficial
+catalogos.json             Tipos de activo, procesos, RTO y tablas de valoración C/I/D
+catalogos_riesgos.json     Escalas de probabilidad, impacto, niveles y tratamiento
+logo.png                   (opcional) Logo del encabezado de la matriz de activos
+```
+
+Archivos que se generan al usar el programa:
+
+```
+gestor_documental.db             Base de datos (fuente de verdad de los documentos)
+storage/                         Carpeta destino por defecto de los archivos codificados
+matriz_documental.xlsx           Matriz documental (se reconstruye desde la base)
+Matriz_Activos_Informacion.xlsx  Matriz de activos y riesgos
+ajustes_usuario.json             Preferencias guardadas
+```
+
+## Configuración
+
+- **Catálogos documentales**: se editan desde la pestaña *Catálogos*. Los
+  valores iniciales están en `config.py` (`CATALOGOS_SEMILLA`) y solo se usan
+  si la base está vacía. Los códigos que forman parte del COD solo admiten
+  letras y números.
+- **Catálogos de activos y riesgos**: edite `catalogos.json` y
+  `catalogos_riesgos.json`. Los valores de riesgos son de ejemplo y deben
+  reemplazarse por las escalas oficiales.
+- **Carpetas**: la carpeta destino de los archivos y la de la matriz documental
+  se cambian desde la interfaz. La ruta de la matriz de activos se cambia con
+  *Examinar…* o *Nueva…*. Todas se recuerdan entre sesiones.
+
+Para crear una matriz de activos vacía desde la consola:
+
 ```bash
-python3 gui.py
-```
-Se abre una ventana con tres pestañas: **Registrar documento**,
-**Documentos** y **Catálogos**. Al elegir un archivo PDF con el botón
-"Examinar...", el análisis automático y las sugerencias de metadatos
-(descritos en la sección 4) se aplican igual que en la consola,
-mostrando el código que se va a generar en tiempo real a medida que
-completas los campos. Doble clic sobre un documento en la pestaña
-"Documentos" abre su archivo con el programa por defecto del sistema.
-
-**Consola:**
-```bash
-python3 main.py
+python generar_matriz_activos.py -o MiMatriz.xlsx --filas 300
 ```
 
-## 3. Esquema de codificación
+## Problemas frecuentes
 
-Columnas de la matriz, en este orden:
+- **"Archivo en uso" al guardar**: cierre el Excel e intente de nuevo.
+- **No aparece un documento recién registrado en la matriz de activos**: vuelva
+  a la pestaña o pulse ↻ junto al selector de documento.
+- **Hoja 2 convertida**: los libros creados con la versión anterior (bloques
+  de 3 filas por activo) se convierten solos al formato de una fila por código.
+  Antes se guarda un respaldo `*_respaldo_AAAAMMDD_HHMMSS.xlsx`.
 
-```
-N.º | UNIDAD | ÁREA | DEPARTAMENTO | TIPO DE PROYECTO | PROYECTO | FASE |
-DISCIPLINA | TIPO DOCUMENTO | AÑO | MES | SECUENCIAL | ESTADO | COD |
-CLASIFICACIÓN | TIPO AI | SOLICITANTE | FECHA | OBSERVACIÓN
-```
+## Contribuir
 
-El **COD** se construye automáticamente concatenando con guiones:
-
-```
-UNIDAD-ÁREA-DEPARTAMENTO-TIPO_PROYECTO-PROYECTO-FASE-DISCIPLINA-
-TIPO_DOCUMENTO-AÑO-MES-SECUENCIAL-ESTADO
-```
-
-Ejemplo:
-`MAT-DPE-PRE-MUL-000-CI-GEN-INF-26-08-001-A1`
-
-- **AÑO**: 2 dígitos (26 = 2026).
-- **SECUENCIAL**: 3 dígitos (001, 002, ...).
-- **ESTADO** (A1, A2, B1, C1, IFC...) reemplaza al antiguo campo VERSIÓN.
-  **Cada documento registrado obtiene siempre un secuencial nuevo**
-  dentro de su grupo — no hay reutilización de secuencial entre estados
-  o revisiones; cada ESTADO que se registre genera su propio COD.
-- El **grupo** sobre el que se calcula el siguiente secuencial es:
-  UNIDAD + ÁREA + DEPARTAMENTO + TIPO DE PROYECTO + PROYECTO + FASE +
-  DISCIPLINA + TIPO DOCUMENTO + AÑO (el MES no forma parte del grupo).
-
-CLASIFICACIÓN, TIPO AI, SOLICITANTE, FECHA y OBSERVACIÓN son columnas
-informativas adicionales que **no** forman parte del COD.
-
-## 4. Registrar un documento
-
-1. Se indica la **ruta del archivo** a incorporar.
-2. El sistema **analiza el archivo** automáticamente: nombre, tamaño y
-   fecha de modificación.
-3. Si el archivo es un **PDF**, además se leen automáticamente sus
-   **metadatos** (Título, Autor, Asunto, Palabras clave, Fecha de
-   creación) con la librería `pypdf`, y se muestran en pantalla. Un PDF
-   sin metadatos, dañado o cifrado simplemente no aporta sugerencias —
-   el registro sigue normal, sin errores.
-4. Con esa información (metadatos del PDF si existen, o nombre/fecha del
-   archivo si no) el sistema **sugiere automáticamente**:
-   - **TIPO DOCUMENTO** — buscando palabras clave ("informe", "acta",
-     "oficio"...) en el nombre del archivo, el título, el asunto, las
-     palabras clave y el texto de la primera página.
-   - **AÑO / MES** — priorizando la fecha de creación del PDF sobre la
-     fecha de modificación del archivo.
-   - **SOLICITANTE** — a partir del Autor del PDF.
-   - **FECHA** — a partir de la fecha de creación del PDF.
-   - **OBSERVACIÓN** — a partir del Título o Asunto del PDF.
-
-   Todas estas sugerencias se muestran entre corchetes `[...]`; basta con
-   presionar ENTER para aceptarlas, o escribir un valor distinto para
-   corregirlas.
-5. UNIDAD, ÁREA, DEPARTAMENTO, TIPO DE PROYECTO, PROYECTO, FASE,
-   DISCIPLINA, TIPO DOCUMENTO, ESTADO, CLASIFICACIÓN y TIPO AI se
-   seleccionan **siempre desde catálogos cerrados** (no se digita texto
-   libre, aunque haya una sugerencia). Si un valor no existe aún, se
-   puede agregar al catálogo desde la opción "0".
-6. Antes de confirmar, se elige (o se acepta la carpeta recordada de la
-   última vez) la **carpeta donde se va a guardar el archivo codificado**
-   — en la interfaz gráfica con el botón "Cambiar carpeta...", en la
-   consola respondiendo la pregunta "Carpeta destino".
-7. El sistema calcula el siguiente SECUENCIAL para el grupo, construye
-   el COD, y tras confirmar guarda el archivo en la carpeta elegida,
-   renombrado con su COD. **Si el archivo es un PDF, además reescribe
-   internamente su propiedad "Título"** (el metadato `/Title`, visible
-   en "Propiedades del documento" en cualquier lector de PDF) con el
-   COD generado — el resto de metadatos originales del PDF (Autor,
-   Asunto, Palabras clave, Fecha de creación) se conservan sin tocar. Si
-   el archivo no es PDF, o el PDF está dañado/cifrado y no se puede
-   reescribir, se copia tal cual, sin modificar metadatos (nunca se
-   bloquea el registro por esto). Finalmente guarda el registro en la
-   base de datos y **actualiza automáticamente la matriz Excel**.
-
-## 5. Estructura de archivos
-
-```
-gestor_documental/
-├── gui.py                 # Interfaz gráfica de escritorio (Tkinter)
-├── main.py                # Menú y flujo de la aplicación de consola
-├── db.py                  # Base de datos, catálogos, secuencial y código
-├── excel_matriz.py        # Encabezado institucional + tabla Excel con filtros
-├── pdf_metadata.py        # Lectura y reescritura de metadatos de archivos PDF
-├── ajustes.py              # Recuerda la última carpeta destino elegida
-├── config.py               # Catálogos semilla (editables en producción) y rutas
-├── requirements.txt
-├── storage/               # Archivos digitales registrados (nombrados por COD)
-├── gestor_documental.db   # Se crea al ejecutar por primera vez
-└── matriz_documental.xlsx # Se crea/actualiza al registrar o exportar
-```
-
-## 6. Catálogos institucionales
-
-Los catálogos (UNIDAD, ÁREA, DEPARTAMENTO, TIPO DE PROYECTO, PROYECTO,
-FASE, DISCIPLINA, TIPO DOCUMENTO, ESTADO, CLASIFICACIÓN, TIPO AI) están
-precargados con valores de ejemplo razonables — **revísalos y ajústalos
-a los oficiales de la institución antes de producción**, especialmente:
-
-- `proyecto`: solo tiene el código "000" (General). Debe completarse con
-  el catálogo real de proyectos.
-- `estado`: los códigos A1/A2/B1/C1/IFC/IFR son un supuesto de trabajo
-  (estados típicos de control documental de ingeniería); ajústalos a la
-  nomenclatura oficial si es distinta.
-- `fase` y `disciplina`: catálogos de ejemplo, a completar.
-
-Se editan en `config.py` (diccionario `CATALOGOS_SEMILLA`, solo tiene
-efecto antes del primer uso — ver nota abajo) o en caliente desde el
-menú **"3. Gestionar catálogos"** de la consola, la pestaña
-**"Catálogos"** de la interfaz gráfica, o el botón **"+"** junto a cada
-campo al momento de registrar un documento.
-
-> **Nota:** una vez que ya ejecutaste el programa y tienes documentos
-> registrados, editar `CATALOGOS_SEMILLA` en `config.py` **no tiene
-> efecto** — los catálogos solo se siembran la primera vez que se crea
-> `gestor_documental.db`. Para agregar valores después de ese punto,
-> usa siempre el menú de catálogos (consola o interfaz gráfica) o el
-> botón "+"/opción "0" al registrar; nunca borres la base de datos para
-> "resembrar" catálogos, porque eso borra también todos los documentos
-> ya registrados.
-
-## 7. La matriz Excel
-
-Cada vez que se exporta, `matriz_documental.xlsx` se reconstruye por
-completo desde la base de datos (fuente de verdad), con:
-
-- Fila 1-2: encabezado institucional combinado (título y subtítulo).
-- Fila 3: encabezados de columna.
-- Una **Tabla nativa de Excel** sobre encabezados + datos → esto activa
-  los filtros desplegables en cada columna y las bandas alternadas de
-  color, igual que en el formato de referencia.
+1. Mantenga la lógica en los módulos `*_core.py`, `db.py` e `integracion.py`,
+   y la interfaz en `gui.py` y `app_activos.py`.
+2. Antes de cambiar la estructura del COD o las columnas de las matrices,
+   revise `config.py`, `activos_core.CAMPOS` y `riesgos_core.CAMPOS_RIESGO`.
+3. Pruebe los cambios con una copia de `gestor_documental.db` y de las matrices,
+   nunca con los archivos de producción.
