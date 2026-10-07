@@ -35,15 +35,25 @@ def cod_base(cod):
 class FuenteDocumentos:
     """Fotografía de la base de datos para llenar la matriz de activos.
     Se vuelve a crear (recargar) cada vez que se necesitan datos frescos."""
-
     def __init__(self):
         db.init_db()
-        self.docs = db.listar_documentos_base()              # último registro de cada documento
-        self.por_base = {d["cod_base"].upper(): d for d in self.docs}
-        self.cods = {d["cod"].upper() for d in db.listar_documentos()}
-        self._nom = {t: dict(db.listar_catalogo(t))
-                     for t in ("unidad", "area", "departamento", "tipo_documento", "proyecto")}
+        todos = db.listar_documentos()                       # todas las versiones, ordenadas por id
+        self.cods = {d["cod"].upper() for d in todos}
 
+        # Letras de estado permitidas: Aprobado (A) y Aprobado para ejecución (E)
+        letras = {db._letra_aprobado(),
+                  db._letra_estado_por_nombre("Aprobado para ejecución") or "E"}
+
+        ultimo = {}                                          # cod_base -> versión aprobada más reciente
+        for d in todos:
+            if db._descomponer_estado(d["estado"])[0] in letras:
+                d["cod_base"] = "-".join(d[k] for k in db._CAMPOS_IDENTIDAD)
+                ultimo[d["cod_base"].upper()] = d
+
+        self.docs = sorted(ultimo.values(), key=lambda d: d["id"], reverse=True)
+        self.por_base = ultimo
+        self._nom = {t: dict(db.listar_catalogo(t))
+                     for t in ("unidad", "area", "departamento", "tipo_documento", "proyecto")}  
     # ---------------------------------------------------------- etiquetas --
     @staticmethod
     def etiqueta(doc):

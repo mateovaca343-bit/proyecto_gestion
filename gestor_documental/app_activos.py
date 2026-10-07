@@ -568,8 +568,8 @@ class PanelActivos(ttk.Frame):
     def _al_elegir_documento(self):
         doc = self.fuente.buscar(self.doc_sel.get()) if self.fuente else None
         if doc is None:
-            self.lbl_doc.config(text="Ese documento no existe en la base de datos. Elíjalo de la lista "
-                                     "(use ↻ si lo acaba de registrar).")
+            self.lbl_doc.config(text="Ese documento no está entre los aprobados (A) o aprobados para ejecución (E). "
+                                     "Elíjalo de la lista (use ↻ si lo acaba de aprobar).")
             return
         fila = self._fila_de_documento(doc["cod"])
         if fila is not None and fila != self.fila_edicion:
