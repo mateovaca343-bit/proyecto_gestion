@@ -108,6 +108,10 @@ class FuenteDocumentos:
         alias = ALIAS_TIPO_AI.get(codigo, "")
         return alias if alias in catalogos.nombres_tipos() else ""
 
+    def tipo_documento_de(self, cod):
+        """Código de tipo de documento (INF, ACT...) de un COD, de cualquier versión."""
+        doc = self.por_base.get(cod_base(cod)) or db.obtener_documento_por_cod((cod or "").strip())
+        return doc["tipo_documento"] if doc else ""
     # --------------------------------------------------- estado del vínculo --
     def estado_codigo(self, cod):
         """'Sí' (vigente en la base), 'Actualizar' (hay una versión más nueva

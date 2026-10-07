@@ -26,6 +26,7 @@ import tkinter as tk
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from plantillas_activos import obtener_plantilla
 
 import ajustes
 from activos_core import CAMPOS, CALCULADOS, PREGUNTAS, Catalogos, MatrizExcel
@@ -328,6 +329,8 @@ class PanelActivos(ttk.Frame):
                           ).grid(row=r, column=0, columnspan=2, sticky="w", pady=(12, 2))
             else:
                 self._fila(p, r, txt, ttk.Entry(p, textvariable=v[k]))
+        ttk.Button(p, text="Autollenar según tipo de documento", command=self._autollenar_resto
+                   ).grid(row=len(campos), column=0, columnspan=2, sticky="w", pady=(14, 0))
 
     # ------------------------------------------------ pestaña 4: riesgos ------
     def _tab_riesgos(self, p):
@@ -344,6 +347,24 @@ class PanelActivos(ttk.Frame):
         f = ttk.Frame(p)
         f.grid(row=2, column=0, columnspan=2, sticky="nsew")
         self.rw = self._form_riesgo(f)
+        ttk.Button(p, text="Autollenar según tipo de documento", command=self._autollenar_riesgo
+                   ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+    def _autollenar_riesgo(self):
+        """Botón de la pestaña 4: propone el análisis según el tipo de documento del activo."""
+        d = self._activo_r()
+        if d is None:
+            messagebox.showinfo("Autollenar", "Primero elija un activo.")
+            return
+        tipo = self.fuente.tipo_documento_de(d["codigo"]) if self.fuente else ""
+        plantilla = obtener_plantilla(tipo, "riesgo")
+        actual = self._r_get(self.rw)
+        if any(str(actual.get(k, "")).strip() for k in plantilla) and not messagebox.askyesno(
+                "Autollenar", "Hay campos con texto. ¿Reemplazarlos con la propuesta?"):
+            return
+        actual.update(plantilla)
+        self._r_set(self.rw, actual)
+        self.lbl_activo_r.config(text=self.lbl_activo_r.cget("text") + "   (propuesta aplicada; pulse Guardar)")
 
     def _form_riesgo(self, f):
         w = {}
@@ -614,7 +635,24 @@ class PanelActivos(ttk.Frame):
     def _poner_descripcion(self, texto):
         self.txt_desc.delete("1.0", "end")
         self.txt_desc.insert("1.0", texto or "")
+    
+    def _tipo_doc_actual(self):
+        codigo = self.v["codigo"].get().strip()
+        return self.fuente.tipo_documento_de(codigo) if (self.fuente and codigo) else ""
 
+    def _autollenar_resto(self):
+        """Botón de la pestaña 3: llena los campos según el tipo de documento elegido."""
+        if not self.v["codigo"].get().strip():
+            messagebox.showinfo("Autollenar", "Primero elija un documento en la pestaña Identificación.")
+            return
+        plantilla = obtener_plantilla(self._tipo_doc_actual(), "resto")
+        escritos = [k for k in plantilla if self.v[k].get().strip()]
+        if escritos and not messagebox.askyesno(
+                "Autollenar", "Hay campos con texto. ¿Reemplazarlos con la propuesta?"):
+            return
+        for k, valor in plantilla.items():
+            self.v[k].set(valor)
+ 
     def _sincronizar(self):
         """Actualiza en la hoja 1 (y en la hoja 2) los activos cuyo documento
         cambió en la base: nueva versión (otro COD), observación o nombres de
