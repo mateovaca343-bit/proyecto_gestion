@@ -493,8 +493,10 @@ class PanelActivos(ttk.Frame):
         self._r_set(self.rw, {})
 
     def _refrescar_activos_r(self, filas):
-        self.activos_r = {f"{d['codigo']} — {d['nombre']}": d for _, d in filas if d["codigo"]}
-        self.cb_activo_r.set_valores(sorted(self.activos_r))
+        # más reciente primero: las filas más abajo en la hoja 1 son las registradas después
+        self.activos_r = {f"{d['codigo']} — {d['nombre']}": d
+                          for _, d in sorted(filas, key=lambda x: x[0], reverse=True) if d["codigo"]}
+        self.cb_activo_r.set_valores(list(self.activos_r))
         if self.r_sel.get() and self.r_sel.get() not in self.activos_r:
             self.r_sel.set("")
             self._limpiar_riesgos()
