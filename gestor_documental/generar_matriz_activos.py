@@ -154,19 +154,22 @@ def bloque_datos_generales(ws, ultima_col, color_rotulo, combinar_fila7=True):
 
 # ============================================================ HOJA 1 ========
 def construir_hoja_activos(wb, n_filas, con_ejemplo):
-    ws = wb.active
-    ws.title = HOJA_1
+    if wb.sheetnames == ["Sheet"]:               # libro nuevo
+        ws = wb.active
+        ws.title = HOJA_1
+    else:                                        # libro existente (conversión de formato)
+        ws = wb.create_sheet(HOJA_1, 0)
     ws.sheet_view.showGridLines = False
     ws.sheet_view.zoomScale = 60
     ultima = PRIMERA_FILA + n_filas - 1
 
     # --- anchos y altos ---
-    ancho = {"A": 15.62, "B": 20.75, "C": 15.62, "D": 18.5, "E": 14.62, "F": 46.25,
-             "G": 18.38, "H": 19.75, "I": 20.62, "J": 17.62, "W": 9.75, "X": 6.5,
-             "Y": 8.38, "Z": 6.5, "AA": 9.5, "AB": 10.12, "AC": 10.12, "AD": 10.12,
-             "AE": 14.12, "AF": 15.12, "AG": 18.25, "AH": 17.75, "AI": 20.5,
-             "AJ": 20.5, "AK": 30.5}
-    for i in range(11, 23):                       # K..V (preguntas Sí/No)
+    ancho = {"A": 15.62, "B": 20.75, "C": 15.62, "D": 18.5, "E": 36, "F": 14.62, "G": 46.25,
+             "H": 18.38, "I": 19.75, "J": 20.62, "K": 17.62, "X": 9.75, "Y": 6.5,
+             "Z": 8.38, "AA": 6.5, "AB": 9.5, "AC": 10.12, "AD": 10.12, "AE": 10.12,
+             "AF": 14.12, "AG": 15.12, "AH": 18.25, "AI": 17.75, "AJ": 20.5,
+             "AK": 20.5}
+    for i in range(12, 24):                       # L..W (preguntas Sí/No)
         ancho[get_column_letter(i)] = 8.25
     anchos(ws, ancho)
     alturas(ws, {1: 37.9, 2: 28.15, 3: 28.15, 4: 28.15, 5: 28.15, 6: 30.6, 7: 7.9,
@@ -174,34 +177,35 @@ def construir_hoja_activos(wb, n_filas, con_ejemplo):
                  14: 34.9, 15: 119.45, 16: 119.45, 17: 40.15})
 
     # --- encabezado institucional ---
-    encabezado_institucional(ws, "AF", ("I", "J"), "Versión: 3.0", "PÁGINA 1/2", 14,
-                             "001958", 340, "AH2", rango_logo="AG1:AJ6")
-    bloque_datos_generales(ws, "AJ", "002C74")
-    escribir(ws, "A12:AJ13", "ACTIVOS DE INFORMACIÓN", fuente("Calibri", 24, True),
+    encabezado_institucional(ws, "AG", ("J", "K"), "Versión: 3.0", "PÁGINA 1/2", 14,
+                             "001958", 340, "AI2", rango_logo="AH1:AK6")
+    bloque_datos_generales(ws, "AK", "002C74")
+    escribir(ws, "A12:AK13", "ACTIVOS DE INFORMACIÓN", fuente("Calibri", 24, True),
              relleno(BLANCO), alinear(), None)
 
     # --- fila 14: grupos ---
     tnr14 = fuente("Times New Roman", 14, True, BLANCO)
-    grupos = [("A14:G14", "IDENTIFICACIÓN", "366092"), ("H14:J14", "PROPIEDAD", "004091"),
-              ("K14:Z14", "VALORACIÓN", "2859AD"), ("AA14:AD14", "CONTINUIDAD", "137FD9"),
-              ("AE14:AF14", "ACCESO", "4D82BC"), ("AG14:AH14", "UBICACIÓN", "84B6F4")]
+    grupos = [("A14:H14", "IDENTIFICACIÓN", "366092"), ("I14:K14", "PROPIEDAD", "004091"),
+              ("L14:AA14", "VALORACIÓN", "2859AD"), ("AB14:AE14", "CONTINUIDAD", "137FD9"),
+              ("AF14:AG14", "ACCESO", "4D82BC"), ("AH14:AI14", "UBICACIÓN", "84B6F4")]
     for rango, texto, color in grupos:
         escribir(ws, rango, texto, tnr14, relleno(color), alinear(), BORDE_MEDIO)
-    escribir(ws, "AI14:AI17", "Clasificación Final", fuente("Times New Roman", 16, True, BLANCO),
+    escribir(ws, "AJ14:AJ17", "Clasificación Final", fuente("Times New Roman", 16, True, BLANCO),
              relleno("2196F3"), alinear(), BORDE_MEDIO)
-    escribir(ws, "AJ14:AJ17", "Importancia del  Activo ", fuente("Times New Roman", 16, True, BLANCO),
+    escribir(ws, "AK14:AK17", "Importancia del  Activo ", fuente("Times New Roman", 16, True, BLANCO),
              relleno("137FD9"), alinear(), BORDE_MEDIO)
 
     # --- filas 15-17: columnas A..J (identificación y propiedad) ---
     tnr12 = fuente("Times New Roman", 12, True, BLANCO)
     cols_ident = [("A", "UNIDAD DE NEGOCIO"), ("B", "DIRECCIÓN\nDEPARTAMENTO\nÁREA"),
-                  ("C", "PROCESO ASOCIADO"), ("D", "CÓDIGO DE ACTIVO"), ("E", "NOMBRE ACTIVO"),
-                  ("F", "DESCRIPCIÓN"), ("G", "TIPO DE ACTIVO"),
-                  ("H", "PROPIETARIO DE ACTIVO \n(dueño del activo)"),
-                  ("I", "CUSTODIO \n(administra el activo)"),
-                  ("J", "RESPONSABLE (utiliza o gestiona)")]
+                  ("C", "PROCESO ASOCIADO"), ("D", "CÓDIGO DE ACTIVO"),
+                  ("E", "COD\n(código del documento)"), ("F", "NOMBRE ACTIVO"),
+                  ("G", "DESCRIPCIÓN"), ("H", "TIPO DE ACTIVO"),
+                  ("I", "PROPIETARIO DE ACTIVO \n(dueño del activo)"),
+                  ("J", "CUSTODIO \n(administra el activo)"),
+                  ("K", "RESPONSABLE (utiliza o gestiona)")]
     for col, texto in cols_ident:
-        color = "366092" if col <= "G" else "004091"
+        color = "366092" if col in "ABCDEFGH" else "004091"
         escribir(ws, f"{col}15:{col}17", texto, tnr12, relleno(color), alinear(), BORDE_MEDIO)
 
     # --- K..V: preguntas (rotadas) ---
@@ -214,38 +218,38 @@ def construir_hoja_activos(wb, n_filas, con_ejemplo):
                  "¿Tiempo máximo tolerable de interrupción?", "¿Existe dependencia operacional?",
                  "¿Existe proceso alterno?", "¿La indisponibilidad afecta continuidad?"]
     for i, texto in enumerate(preguntas):
-        col = get_column_letter(11 + i)
+        col = get_column_letter(12 + i)
         escribir(ws, f"{col}15:{col}16", texto, fuente("Times New Roman", 14),
                  relleno("8DB4E2"), alinear(rotacion=90), BORDE_MEDIO)
-    for rango, texto in [("K17:N17", "CONFIDENCIALIDAD"), ("O17:R17", "INTEGRIDAD "),
-                         ("S17:V17", "DISPONIBILIDAD"), ("W17:Z17", "VALORACIÓN")]:
+    for rango, texto in [("L17:O17", "CONFIDENCIALIDAD"), ("P17:S17", "INTEGRIDAD "),
+                         ("T17:W17", "DISPONIBILIDAD"), ("X17:AA17", "VALORACIÓN")]:
         escribir(ws, rango, texto, fuente("Times New Roman", 14), relleno("8DB4E2"),
                  alinear(), BORDE_MEDIO)
 
     # --- W..Z: valoración (rotadas) ---
-    for col, texto in [("W", "Confidencialidad "), ("X", "Integridad "), ("Y", "Disponibilidad"),
-                       ("Z", "Total Propiedades del Activo")]:
+    for col, texto in [("X", "Confidencialidad "), ("Y", "Integridad "), ("Z", "Disponibilidad"),
+                       ("AA", "Total Propiedades del Activo")]:
         escribir(ws, f"{col}15:{col}16", texto, fuente("Times New Roman", 14, True),
                  relleno("FAC090"), alinear(rotacion=90), BORDE_MEDIO)
 
     # --- AA..AH: continuidad, acceso, ubicación ---
-    cols_resto = [("AA", "Impacto por divulgación, alteración o uso no autorizado", "137FD9", BLANCO),
-                  ("AB", "Dependencia Operacional", "137FD9", BLANCO),
-                  ("AC", "Entorno", "137FD9", BLANCO), ("AD", "Activo Crítico", "137FD9", BLANCO),
-                  ("AE", "Usuarios con acceso", "4D82BC", BLANCO),
-                  ("AF", "Permisos de Acceso", "4D82BC", BLANCO),
-                  ("AG", "Físico", "84B6F4", NEGRO), ("AH", "Electrónico", "84B6F4", NEGRO)]
+    cols_resto = [("AB", "Impacto por divulgación, alteración o uso no autorizado", "137FD9", BLANCO),
+                  ("AC", "Dependencia Operacional", "137FD9", BLANCO),
+                  ("AD", "Entorno", "137FD9", BLANCO), ("AE", "Activo Crítico", "137FD9", BLANCO),
+                  ("AF", "Usuarios con acceso", "4D82BC", BLANCO),
+                  ("AG", "Permisos de Acceso", "4D82BC", BLANCO),
+                  ("AH", "Físico", "84B6F4", NEGRO), ("AI", "Electrónico", "84B6F4", NEGRO)]
     for col, texto, color, txt in cols_resto:
         escribir(ws, f"{col}15:{col}17", texto, fuente("Times New Roman", 12, True, txt),
                  relleno(color), alinear(), BORDE_MEDIO)
 
     # --- comentarios (notas) de los encabezados ---
     notas = {
-        "AF15": "Nivel de permiso: lectura (L), escritura (E), modificación (M).\n\nEn caso de servicio\n"
+        "AG15": "Nivel de permiso: lectura (L), escritura (E), modificación (M).\n\nEn caso de servicio\n"
                 "Solicitar (S)\nAutorizar(A)\nAprobar (AP)\nModificar (M)\nNegar (N)\nSuspender (SU)\nHabilitar (H)\n",
-        "AG15": "• Detallar la información del sitio físico en donde se encuentra el activo, esto puede ser "
+        "AH15": "• Detallar la información del sitio físico en donde se encuentra el activo, esto puede ser "
                 "el nombre de una oficina, el nombre de un archivo, caja fuerte, escritorio, A-Z, etc. \n",
-        "AH15": "• Detallar el recurso en donde se encuentra el activo disponible, esto puede ser el nombre de "
+        "AI15": "• Detallar el recurso en donde se encuentra el activo disponible, esto puede ser el nombre de "
                 "un servidor de archivos, base de datos, sistema de gestión de documentos, medio, cinta, etc.\n\n"
                 "Especificar dirección ip (fija)",
     }
@@ -256,27 +260,24 @@ def construir_hoja_activos(wb, n_filas, con_ejemplo):
 
     # --- filas de datos ---
     for r in range(PRIMERA_FILA, ultima + 1):
-        for c in range(1, 37):                                  # A..AJ
+        for c in range(1, 38):                                  # A..AK
             celda = ws.cell(row=r, column=c)
             celda.font = fuente("Calibri", 10)
             celda.border = BORDE_FINO
             celda.fill = relleno(BLANCO)
-        for c in range(23, 37):                                 # W..AJ centradas
+        for c in range(24, 38):                                 # X..AK centradas
             ws.cell(row=r, column=c).alignment = alinear(ajustar=True)
-        for c in range(11, 23):                                 # K..V centradas
+        for c in range(12, 24):                                 # L..W centradas
             ws.cell(row=r, column=c).alignment = alinear(ajustar=False)
-
-        ws[f"AK{r}"].font = fuente("Calibri", 12)
-        ws[f"AK{r}"].alignment = alinear(ajustar=False)
 
     if con_ejemplo:
         ejemplo = {"A": "CORPORATIVO", "B": "Departamento de Control Interno, Riesgos y Seguridad de la Información",
-                   "C": "M23.P02 Gestión de la seguridad de la información", "E": "Matriz de activos (EJEMPLO)",
-                   "F": "Fila de ejemplo: borrar antes de usar.", "G": "Datos e información",
-                   "S": "4-24 horas", "W": 2, "X": 2, "Y": 3}
+                   "C": "M23.P02 Gestión de la seguridad de la información", "F": "Matriz de activos (EJEMPLO)",
+                   "G": "Fila de ejemplo: borrar antes de usar.", "H": "Datos e información",
+                   "T": "4-24 horas", "X": 2, "Y": 2, "Z": 3}
         for col, valor in ejemplo.items():
             ws[f"{col}{PRIMERA_FILA}"] = valor
-        for col in "KLMNOPQRTUV":
+        for col in "LMNOPQRSUVW":
             ws[f"{col}{PRIMERA_FILA}"] = "No"
     return ws
 
@@ -286,54 +287,55 @@ def construir_hoja_riesgos(wb):
     ws = wb.create_sheet(HOJA_3)
     ws.sheet_view.showGridLines = False
     ws.sheet_view.zoomScale = 70
-    ancho = {"A": 15, "B": 20.25, "C": 30.12, "D": 27, "E": 28.25, "F": 34.12, "G": 37.62,
-             "H": 12.25, "I": 11.5, "J": 12.5, "K": 14.12, "L": 17.12, "M": 25.75,
-             "N": 24.25, "O": 15.5, "P": 10.88, "Q": 8.25, "R": 12.38}
+    ancho = {"A": 15, "B": 36, "C": 20.25, "D": 30.12, "E": 27, "F": 28.25, "G": 34.12, "H": 37.62,
+             "I": 12.25, "J": 11.5, "K": 12.5, "L": 14.12, "M": 17.12, "N": 25.75,
+             "O": 24.25, "P": 15.5, "Q": 10.88, "R": 8.25, "S": 12.38}
     anchos(ws, ancho)
     alturas(ws, {1: 15, 2: 15, 3: 15, 4: 15, 5: 15, 6: 15, 7: 7.9, 8: 31.9, 9: 31.9,
                  10: 31.9, 11: 31.9, 12: 25.9, 13: 14.45, 14: 14.1, 15: 67.5, 16: 60,
                  18: 60, 20: 60, 22: 60})
 
-    encabezado_institucional(ws, "N", ("F", "G"), "Versión: 2.0", "Página 2", 10,
-                             "0054A4", 265, "O1", rango_logo="O1:R6")
+    encabezado_institucional(ws, "O", ("G", "H"), "Versión: 2.0", "Página 2", 10,
+                             "0054A4", 265, "P1", rango_logo="P1:S6")
     ws["A2"] = "M23 Gestionar control interno y riesgos"      # tal como figura en la plantilla original
-    bloque_datos_generales(ws, "R", "0054A4", combinar_fila7=False)
-    escribir(ws, "A12:R12", "GESTIÓN DE RIESGOS", fuente("Calibri", 24, True),
+    bloque_datos_generales(ws, "S", "0054A4", combinar_fila7=False)
+    escribir(ws, "A12:S12", "GESTIÓN DE RIESGOS", fuente("Calibri", 24, True),
              relleno(BLANCO), alinear(), BORDE_MEDIO)
 
     azul_oscuro = relleno("538DD5")
     cb = fuente("Calibri", 10, True)
-    escribir(ws, "A13:G13", "Análisis del Riesgo", cb, azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "H13:J13", "Evaluación del Riesgo", cb, azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "K13:O14", "Tratamiento del Riesgo de la Seguridad de la Información", cb,
+    escribir(ws, "A13:H13", "Análisis del Riesgo", cb, azul_oscuro, alinear(), BORDE_MEDIO)
+    escribir(ws, "I13:K13", "Evaluación del Riesgo", cb, azul_oscuro, alinear(), BORDE_MEDIO)
+    escribir(ws, "L13:P14", "Tratamiento del Riesgo de la Seguridad de la Información", cb,
              azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "P13:R14", "Riesgo Residual", cb, azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "A14:C14", "Información Activo Identificado", cb, azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "D14:G14", "Identificación de Amenazas/Vulnerabilidades/Consecuencias/Controles Existentes",
+    escribir(ws, "Q13:S14", "Riesgo Residual", cb, azul_oscuro, alinear(), BORDE_MEDIO)
+    escribir(ws, "A14:D14", "Información Activo Identificado", cb, azul_oscuro, alinear(), BORDE_MEDIO)
+    escribir(ws, "E14:H14", "Identificación de Amenazas/Vulnerabilidades/Consecuencias/Controles Existentes",
              cb, azul_oscuro, alinear(), BORDE_MEDIO)
-    escribir(ws, "H14:J14", "Riesgo Actual", cb, azul_oscuro, alinear(), BORDE_MEDIO)
+    escribir(ws, "I14:K14", "Riesgo Actual", cb, azul_oscuro, alinear(), BORDE_MEDIO)
 
     encabezados = [
-        ("A", "No ACTIVO", "DCE6F1"), ("B", "Activo de Información", "DCE6F1"),
-        ("C", "PROCESO", "DCE6F1"), ("D", "Amenaza", "95B3D7"), ("E", "Vulnerabilidad", "95B3D7"),
-        ("F", "Consecuencias", "95B3D7"), ("G", "Controles Existentes", "95B3D7"),
-        ("H", "Probabilidad", "C6D9F1"), ("I", "Impacto", "C6D9F1"), ("J", "Nivel de Riesgo ", "C6D9F1"),
-        ("K", "Opciones de Tratamiento", "95B3D7"), ("L", "Tipo de control", "95B3D7"),
-        ("M", "Acciones de Tratamiento\n(Controles a implementar)", "95B3D7"),
-        ("N", "Responsable", "95B3D7"), ("O", "Áreas que participan", "95B3D7"),
-        ("P", "Probabilidad", "C6D9F1"), ("Q", "Impacto", "C6D9F1"),
-        ("R", "Nivel Riesgo Residual", "C6D9F1"),
+        ("A", "No ACTIVO", "DCE6F1"), ("B", "COD\n(código del documento)", "DCE6F1"),
+        ("C", "Activo de Información", "DCE6F1"),
+        ("D", "PROCESO", "DCE6F1"), ("E", "Amenaza", "95B3D7"), ("F", "Vulnerabilidad", "95B3D7"),
+        ("G", "Consecuencias", "95B3D7"), ("H", "Controles Existentes", "95B3D7"),
+        ("I", "Probabilidad", "C6D9F1"), ("J", "Impacto", "C6D9F1"), ("K", "Nivel de Riesgo ", "C6D9F1"),
+        ("L", "Opciones de Tratamiento", "95B3D7"), ("M", "Tipo de control", "95B3D7"),
+        ("N", "Acciones de Tratamiento\n(Controles a implementar)", "95B3D7"),
+        ("O", "Responsable", "95B3D7"), ("P", "Áreas que participan", "95B3D7"),
+        ("Q", "Probabilidad", "C6D9F1"), ("R", "Impacto", "C6D9F1"),
+        ("S", "Nivel Riesgo Residual", "C6D9F1"),
     ]
     for col, texto, color in encabezados:
         escribir(ws, f"{col}15", texto, cb, relleno(color), alinear(), BORDE_MEDIO)
 
     # Una fila por activo (un código = una fila). La fila 16 es la fila modelo.
-    for c in range(1, 19):
+    for c in range(1, 20):
         celda = ws.cell(row=16, column=c)
         celda.font = fuente("Calibri", 10)
         celda.fill = relleno(BLANCO)
         celda.border = BORDE_FINO
-        celda.alignment = alinear("left" if 4 <= c <= 7 or c in (13, 14, 15) else "center")
+        celda.alignment = alinear("left" if 5 <= c <= 8 or c in (14, 15, 16) else "center")
 
     # Firmas
     for fila, titulo, cargo in [(17, "ELABORADO POR", "Operador de Seguridad de Información"),

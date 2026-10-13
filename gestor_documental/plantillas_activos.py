@@ -69,7 +69,6 @@ PLANTILLAS = {
         },
     },
 
-    
     # Ejemplo: "INF": {"resto": {...}, "riesgo": {...}}  (solo lo que cambia)
 }
 

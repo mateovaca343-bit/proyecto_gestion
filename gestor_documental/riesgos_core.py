@@ -16,16 +16,25 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
+from openpyxl.utils import get_column_letter
 
 AQUI = Path(__file__).resolve().parent
 HOJA_2 = "Análisis Evaluación Tratamiento"
 FILA_INICIO = 16
 ALTO_FILA = 60
-ULTIMA_COL = 18                      # R
+ULTIMA_COL = 19                      # S
 FILAS_FIRMAS = 6                     # 3 títulos + 3 filas "Nombre:"
 CELDAS_GENERALES = ("C8", "C9", "C10", "C11")
 
+# Hoja 2: A = código del activo, B = COD del documento, C = nombre, D = proceso, E.. = análisis
 CAMPOS_RIESGO = {
+    "amenaza": "E", "vulnerabilidad": "F", "consecuencias": "G", "controles": "H",
+    "prob": "I", "impacto": "J", "nivel": "K",
+    "tratamiento": "L", "tipo_control": "M", "acciones": "N", "responsable": "O", "areas": "P",
+    "prob_res": "Q", "imp_res": "R", "nivel_res": "S",
+}
+# Distribución anterior (sin la columna COD): A = código, B = nombre, C = proceso, D.. = análisis
+CAMPOS_RIESGO_ANTIGUOS = {
     "amenaza": "D", "vulnerabilidad": "E", "consecuencias": "F", "controles": "G",
     "prob": "H", "impacto": "I", "nivel": "J",
     "tratamiento": "K", "tipo_control": "L", "acciones": "M", "responsable": "N", "areas": "O",
@@ -135,7 +144,7 @@ class RiesgosExcel:
         for c1, r1, c2, r2 in merges:
             ws.unmerge_cells(start_column=c1, start_row=r1, end_column=c2, end_row=r2)
         alturas = {r: ws.row_dimensions[r].height for r in range(firma, fin + 1)}
-        ws.move_range(f"A{firma}:R{fin}", rows=1)
+        ws.move_range(f"A{firma}:{get_column_letter(ULTIMA_COL)}{fin}", rows=1)
         for r, h in sorted(alturas.items(), reverse=True):
             ws.row_dimensions[r + 1].height = h
         for c1, r1, c2, r2 in merges:
@@ -145,11 +154,13 @@ class RiesgosExcel:
         ws.row_dimensions[firma].height = ALTO_FILA
         return firma
 
-    def _escribir(self, ws, codigo, descripcion, proceso, riesgo):
+    def _escribir(self, ws, codigo, descripcion, proceso, riesgo, cod_doc=""):
         r = self._buscar(ws, codigo) or self._fila_libre(ws) or self._agregar_fila(ws)
         ws[f"A{r}"].value = codigo
-        ws[f"B{r}"].value = descripcion or None
-        ws[f"C{r}"].value = proceso or None
+        if cod_doc:
+            ws[f"B{r}"].value = cod_doc
+        ws[f"C{r}"].value = descripcion or None
+        ws[f"D{r}"].value = proceso or None
         d = dict(riesgo or {})
         if riesgo_vacio(d):
             d = {}
@@ -163,24 +174,30 @@ class RiesgosExcel:
 
     # --------------------------------------------- conversión formato viejo --
     @staticmethod
-    def _formato_antiguo(ws):
+    def _en_bloques(ws):
         """Bloques de 3 filas: la columna A tiene celdas combinadas en vertical."""
         return any(m.min_col == m.max_col == 1 and m.max_row > m.min_row and m.min_row >= FILA_INICIO
                    for m in ws.merged_cells.ranges)
+
+    @classmethod
+    def _formato_antiguo(cls, ws):
+        """Bloques de 3 filas, o una fila por código pero sin la columna COD (B15)."""
+        return cls._en_bloques(ws) or _texto(ws["B15"].value).upper().split("\n")[0] != "COD"
 
     def _convertir(self, wb, ws):
         # 1) respaldo del archivo tal como está en disco
         respaldo = self.ruta.with_name(f"{self.ruta.stem}_respaldo_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
         shutil.copy2(self.ruta, respaldo)
 
-        # 2) leer los datos con la estructura vieja (bloques de 3 filas)
+        # 2) leer los datos con la estructura vieja (bloques de 3 filas, o una fila sin COD)
         firma = self._fila_firmas(ws)
         datos, perdidos = [], []
-        for base in range(FILA_INICIO, firma, 3):
+        por_fila = 3 if self._en_bloques(ws) else 1
+        for base in range(FILA_INICIO, firma, por_fila):
             cod = _texto(ws.cell(row=base, column=1).value)
             filas = []
-            for k in range(3):
-                fila = {c: _texto(ws[f"{col}{base + k}"].value) for c, col in CAMPOS_RIESGO.items()}
+            for k in range(por_fila):
+                fila = {c: _texto(ws[f"{col}{base + k}"].value) for c, col in CAMPOS_RIESGO_ANTIGUOS.items()}
                 if not riesgo_vacio(fila):
                     filas.append(fila)
             if not cod and not filas:
@@ -219,7 +236,7 @@ class RiesgosExcel:
                     celda.value = v
         wb.save(self.ruta)
 
-        self.aviso = (f"La hoja 2 se convirtió al formato de una fila por código.\n"
+        self.aviso = (f"La hoja 2 se actualizó: una fila por código y con la columna COD.\n"
                       f"Respaldo del archivo original:\n{respaldo.name}")
         if perdidos:
             self.aviso += ("\n\nSolo se conservó el primer riesgo de cada código. "
@@ -235,7 +252,7 @@ class RiesgosExcel:
             cod = _texto(ws.cell(row=r, column=1).value)
             if cod:
                 out[cod] = any(ws.cell(row=r, column=c).value not in (None, "")
-                               for c in range(4, ULTIMA_COL + 1))
+                               for c in range(5, ULTIMA_COL + 1))
         wb.close()
         return out
 
@@ -248,16 +265,33 @@ class RiesgosExcel:
         return d
 
     # ----------------------------------------------------------- escritura --
-    def guardar(self, codigo, descripcion, proceso, riesgo):
+    def guardar(self, codigo, descripcion, proceso, riesgo, cod_doc=""):
         """Escribe el riesgo del activo `codigo` en su única fila. Devuelve la fila."""
         if not codigo:
             raise ValueError("El activo no tiene código.")
         wb, ws = self._abrir()
-        r = self._escribir(ws, codigo, descripcion, proceso, riesgo)
+        r = self._escribir(ws, codigo, descripcion, proceso, riesgo, cod_doc)
         wb.save(self.ruta)
         return r
 
-    def actualizar_activo(self, codigo_viejo, codigo, descripcion, proceso):
+    def sincronizar_cod(self, mapa):
+        """Pone en la columna COD (B) el documento de cada activo. mapa = {código: COD}.
+        Devuelve True si cambió algo."""
+        wb, ws = self._abrir()
+        cambio = False
+        for r in self._filas(ws):
+            cod = _texto(ws.cell(row=r, column=1).value)
+            nuevo = mapa.get(cod) if cod else None
+            if nuevo and _texto(ws[f"B{r}"].value) != nuevo:
+                ws[f"B{r}"].value = nuevo
+                cambio = True
+        if cambio:
+            wb.save(self.ruta)
+        else:
+            wb.close()
+        return cambio
+
+    def actualizar_activo(self, codigo_viejo, codigo, descripcion, proceso, cod_doc=None):
         """Si el activo cambió de código/nombre/proceso en la hoja 1, lo refleja en la hoja 2."""
         if not codigo_viejo:
             return False
@@ -270,8 +304,10 @@ class RiesgosExcel:
             wb.close()
             raise ValueError(f"El código {codigo} ya tiene una fila en la hoja 2.")
         ws[f"A{r}"].value = codigo or None
-        ws[f"B{r}"].value = descripcion or None
-        ws[f"C{r}"].value = proceso or None
+        if cod_doc:
+            ws[f"B{r}"].value = cod_doc
+        ws[f"C{r}"].value = descripcion or None
+        ws[f"D{r}"].value = proceso or None
         wb.save(self.ruta)
         return True
 

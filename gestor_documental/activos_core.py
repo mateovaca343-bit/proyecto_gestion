@@ -8,6 +8,8 @@ Lógica de la matriz de activos de información (sin interfaz gráfica).
 """
 import json
 import re
+import shutil
+from datetime import datetime
 from copy import copy
 from pathlib import Path
 
@@ -16,22 +18,37 @@ from openpyxl.utils import get_column_letter
 
 AQUI = Path(__file__).resolve().parent
 PRIMERA_FILA = 18
-ULTIMA_COL_DATOS = 36          # AJ
+ULTIMA_COL_DATOS = 37          # AK
+PREFIJO_CODIGO = "MATDPEPRECDI"   # código de activo: PREFIJO + secuencial de 3 dígitos (…001, …002)
 HOJA_1 = "Activos de Información"
 HOJA_2 = "Análisis Evaluación Tratamiento"
 
 # --------------------------------------------------------------- columnas ----
+# "codigo" (D) = código del activo (MATDPEPRECDI001…); "cod_doc" (E, columna COD) = COD del documento.
 CAMPOS = {
+    "unidad": "A", "area": "B", "proceso": "C", "codigo": "D", "cod_doc": "E", "nombre": "F",
+    "descripcion": "G", "tipo": "H", "propietario": "I", "custodio": "J",
+    "responsable": "K",
+    "val_c": "X", "val_i": "Y", "val_d": "Z", "total": "AA",
+    "aa": "AB", "ab": "AC", "ac": "AD", "ad": "AE",
+    "usuarios": "AF", "permisos": "AG", "fisico": "AH", "electronico": "AI",
+    "clasificacion": "AJ", "importancia": "AK",
+}
+for _i in range(1, 13):                     # q1..q12 -> L..W
+    CAMPOS[f"q{_i}"] = get_column_letter(11 + _i)
+
+# Distribución anterior (sin la columna COD), solo para convertir libros viejos.
+CAMPOS_ANTIGUOS = {
     "unidad": "A", "area": "B", "proceso": "C", "codigo": "D", "nombre": "E",
-    "descripcion": "F", "tipo": "G", "propietario": "H", "custodio": "I",
-    "responsable": "J",
+    "descripcion": "F", "tipo": "G", "propietario": "H", "custodio": "I", "responsable": "J",
     "val_c": "W", "val_i": "X", "val_d": "Y", "total": "Z",
     "aa": "AA", "ab": "AB", "ac": "AC", "ad": "AD",
     "usuarios": "AE", "permisos": "AF", "fisico": "AG", "electronico": "AH",
     "clasificacion": "AI", "importancia": "AJ",
+    "cod_doc": "AK",                         # columna oculta de la versión intermedia
 }
-for _i in range(1, 13):                     # q1..q12 -> K..V
-    CAMPOS[f"q{_i}"] = get_column_letter(10 + _i)
+for _i in range(1, 13):
+    CAMPOS_ANTIGUOS[f"q{_i}"] = get_column_letter(10 + _i)
 
 # Campos que se calculan solos (no se digitan)
 CALCULADOS = ("val_c", "val_i", "val_d", "total", "clasificacion", "importancia")
@@ -132,6 +149,7 @@ class MatrizExcel:
     def __init__(self, ruta, catalogos):
         self.ruta = Path(ruta)
         self.cat = catalogos
+        self.aviso = ""              # mensaje de la última conversión de formato (lo muestra la interfaz)
 
     def existe(self):
         return self.ruta.exists()
@@ -145,7 +163,46 @@ class MatrizExcel:
 
     def _abrir(self):
         wb = load_workbook(self.ruta)
-        return wb, wb[HOJA_1]
+        ws = wb[HOJA_1]
+        if self._formato_antiguo(ws):
+            ws = self._convertir(wb, ws)
+        return wb, ws
+
+    @staticmethod
+    def _formato_antiguo(ws):
+        """Libro sin la columna COD: en E15 todavía está «NOMBRE ACTIVO»."""
+        return str(ws["E15"].value or "").strip().upper().startswith("NOMBRE")
+
+    def _convertir(self, wb, ws):
+        """Inserta la columna COD (E) reconstruyendo la hoja 1 con el formato nuevo.
+        Los datos se conservan; antes se guarda un respaldo del archivo."""
+        from generar_matriz_activos import construir_hoja_activos, FILAS_POR_DEFECTO
+        respaldo = self.ruta.with_name(f"{self.ruta.stem}_respaldo_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
+        shutil.copy2(self.ruta, respaldo)
+        filas = []
+        for r in range(PRIMERA_FILA, ws.max_row + 1):
+            if self._fila_usada(ws, r):
+                d = {k: ws[f"{col}{r}"].value for k, col in CAMPOS_ANTIGUOS.items()}
+                cod = str(d["codigo"] or "").strip()
+                if cod and not d["cod_doc"] and not self.codigo_valido(cod):
+                    d["cod_doc"] = cod          # el código antiguo era el COD del documento
+                filas.append((r, d))
+        generales = [ws[f"C{r}"].value for r in (8, 9, 10, 11)]
+        n_filas = max(FILAS_POR_DEFECTO, ws.max_row - PRIMERA_FILA + 1)
+        wb.remove(ws)
+        ws = construir_hoja_activos(wb, n_filas, False)
+        for r, v in zip((8, 9, 10, 11), generales):
+            if v not in (None, ""):
+                ws[f"C{r}"].value = v
+        for r, d in filas:
+            for k, col in CAMPOS.items():
+                v = d.get(k)
+                ws[f"{col}{r}"].value = None if v in ("", None) else v
+        wb.active = 0
+        wb.save(self.ruta)
+        self.aviso = ("La hoja 1 se actualizó: se agregó la columna COD (a la derecha de «Código de "
+                      f"activo»).\nRespaldo del archivo original:\n{respaldo.name}")
+        return ws
 
     # ---- datos generales (filas 8-11, columna C; se copian a la hoja 2)
     def leer_generales(self):
@@ -196,7 +253,14 @@ class MatrizExcel:
         for k, col in CAMPOS.items():
             v = ws[f"{col}{r}"].value
             d[k] = "" if v is None else str(v)
+        if d["codigo"] and not d["cod_doc"] and not MatrizExcel.codigo_valido(d["codigo"]):
+            d["cod_doc"] = d["codigo"]        # fila antigua: el código era el COD del documento
         return d
+
+    @staticmethod
+    def codigo_valido(codigo):
+        """True si el código tiene el formato nuevo MATDPEPRECDI + número."""
+        return bool(re.fullmatch(re.escape(PREFIJO_CODIGO) + r"\d{3,}", (codigo or "").strip()))
 
     def leer(self, fila):
         wb, ws = self._abrir()
@@ -207,8 +271,9 @@ class MatrizExcel:
     def escribir(self, datos, fila=None):
         """Escribe/actualiza un activo. Devuelve la fila usada."""
         codigo = str(datos.get("codigo") or "").strip()
-        if codigo and self.codigo_existe(codigo, fila):
-            raise ValueError(f"El código {codigo} ya existe en otra fila. Cada código solo puede tener una fila.")
+        if not self.codigo_valido(codigo) or self.codigo_existe(codigo, fila):
+            codigo = self.proximo_codigo()          # secuencial nuevo
+        datos = dict(datos, codigo=codigo)
         wb, ws = self._abrir()
         if fila is None:
             fila = self.siguiente_fila(ws)
@@ -262,7 +327,43 @@ class MatrizExcel:
         finally:
             wb.close()
 
-    # ---- código de activo: UNIDAD-ÁREA-TIPO-NNNN
+    # ---- código de activo: MATDPEPRECDI001, 002, 003…
+    def proximo_codigo(self):
+        """Siguiente código libre: el mayor número usado en la columna D + 1."""
+        mayor = 0
+        if self.ruta.exists():
+            wb, ws = self._abrir()
+            patron = re.compile(re.escape(PREFIJO_CODIGO) + r"(\d+)$")
+            for r in range(PRIMERA_FILA, ws.max_row + 1):
+                m = patron.match(str(ws[f"D{r}"].value or "").strip())
+                if m:
+                    mayor = max(mayor, int(m.group(1)))
+            wb.close()
+        return f"{PREFIJO_CODIGO}{mayor + 1:03d}"
+
+    def migrar_codigos(self):
+        """Filas con código antiguo (el COD del documento): les da un código nuevo y
+        guarda el COD en la columna de vínculo. Devuelve [(codigo_viejo, codigo_nuevo, fila)]."""
+        wb, ws = self._abrir()
+        patron = re.compile(re.escape(PREFIJO_CODIGO) + r"(\d+)$")
+        mayor = max([int(m.group(1)) for r in range(PRIMERA_FILA, ws.max_row + 1)
+                     if (m := patron.match(str(ws[f"D{r}"].value or "").strip()))] or [0])
+        hechos = []
+        for r in range(PRIMERA_FILA, ws.max_row + 1):
+            viejo = str(ws[f"D{r}"].value or "").strip()
+            if viejo and self._fila_usada(ws, r) and not self.codigo_valido(viejo):
+                mayor += 1
+                nuevo = f"{PREFIJO_CODIGO}{mayor:03d}"
+                if not ws[f"{CAMPOS['cod_doc']}{r}"].value:
+                    ws[f"{CAMPOS['cod_doc']}{r}"].value = viejo
+                ws[f"D{r}"].value = nuevo
+                hechos.append((viejo, nuevo, r))
+        if hechos:
+            wb.save(self.ruta)
+        wb.close()
+        return hechos
+
+    # ---- código antiguo: UNIDAD-ÁREA-TIPO-NNNN (ya no se usa)
     def siguiente_codigo(self, unidad, area, tipo):
         cu = self.cat.codigo_unidad(unidad)
         ca = self.cat.codigo_area(unidad, area)

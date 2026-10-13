@@ -35,25 +35,23 @@ def cod_base(cod):
 class FuenteDocumentos:
     """Fotografía de la base de datos para llenar la matriz de activos.
     Se vuelve a crear (recargar) cada vez que se necesitan datos frescos."""
+
     def __init__(self):
         db.init_db()
-        todos = db.listar_documentos()                       # todas las versiones, ordenadas por id
+        todos = db.listar_documentos()
         self.cods = {d["cod"].upper() for d in todos}
-
-        # Letras de estado permitidas: Aprobado (A) y Aprobado para ejecución (E)
         letras = {db._letra_aprobado(),
                   db._letra_estado_por_nombre("Aprobado para ejecución") or "E"}
-
-        ultimo = {}                                          # cod_base -> versión aprobada más reciente
+        ultimo = {}                                          # última versión aprobada (A) o para ejecución (E)
         for d in todos:
             if db._descomponer_estado(d["estado"])[0] in letras:
                 d["cod_base"] = "-".join(d[k] for k in db._CAMPOS_IDENTIDAD)
                 ultimo[d["cod_base"].upper()] = d
-
         self.docs = sorted(ultimo.values(), key=lambda d: d["id"], reverse=True)
         self.por_base = ultimo
         self._nom = {t: dict(db.listar_catalogo(t))
-                     for t in ("unidad", "area", "departamento", "tipo_documento", "proyecto")}  
+                     for t in ("unidad", "area", "departamento", "tipo_documento", "proyecto")}
+
     # ---------------------------------------------------------- etiquetas --
     @staticmethod
     def etiqueta(doc):
@@ -83,9 +81,14 @@ class FuenteDocumentos:
         return {
             "unidad": self._n("unidad", doc["unidad"]),
             "area": " / ".join(x for x in (area, depto) if x),
-            "codigo": doc["cod"],
+            "cod_doc": doc["cod"],
             "descripcion": (doc.get("observacion") or "").strip(),
         }
+
+    def tipo_documento_de(self, cod):
+        """Código del tipo de documento (ACT, INF…) a partir del COD del documento."""
+        doc = self.por_base.get(cod_base(cod)) or db.obtener_documento_por_cod((cod or "").strip())
+        return doc["tipo_documento"] if doc else ""
 
     def nombre_sugerido(self, doc):
         """Nombre del activo propuesto (el usuario puede cambiarlo)."""
@@ -108,10 +111,6 @@ class FuenteDocumentos:
         alias = ALIAS_TIPO_AI.get(codigo, "")
         return alias if alias in catalogos.nombres_tipos() else ""
 
-    def tipo_documento_de(self, cod):
-        """Código de tipo de documento (INF, ACT...) de un COD, de cualquier versión."""
-        doc = self.por_base.get(cod_base(cod)) or db.obtener_documento_por_cod((cod or "").strip())
-        return doc["tipo_documento"] if doc else ""
     # --------------------------------------------------- estado del vínculo --
     def estado_codigo(self, cod):
         """'Sí' (vigente en la base), 'Actualizar' (hay una versión más nueva
@@ -131,7 +130,7 @@ class FuenteDocumentos:
           huerfanos = [(fila, codigo)] con códigos que ya no están en la base."""
         cambios, huerfanos = [], []
         for fila, d in filas:
-            cod = (d.get("codigo") or "").strip()
+            cod = (d.get("cod_doc") or "").strip()
             if not cod:
                 continue
             doc = self.por_base.get(cod_base(cod))
