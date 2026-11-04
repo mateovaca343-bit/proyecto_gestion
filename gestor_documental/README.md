@@ -74,6 +74,24 @@ También se proponen el **tipo de activo** (según el Tipo AI del documento) y e
   probabilidad, impacto y tratamiento. El nivel de riesgo actual y el residual
   se calculan con `catalogos_riesgos.json`.
 
+**Autorrellenar según tipo de documento**: la pestaña *2. Valoración* tiene
+este botón. Propone las 12 respuestas (confidencialidad, integridad y
+disponibilidad) según el tipo de documento del activo (Acta, Informe, Contrato…),
+tomado de la base de datos. La clasificación y la importancia se recalculan
+solas. Las respuestas están en `plantillas_tipo_documento.json`; los tipos sin
+plantilla propia usan `_defecto`. Cada grupo de 4 respuestas debe ser una
+combinación que exista en `catalogos.json`; si no, el programa lo avisa.
+
+**Llenado automático según Tipo AI**: las pestañas *3. Continuidad, acceso y
+ubicación* y *4. Riesgos* tienen el botón **Llenar según Tipo AI**. Este botón
+propone los valores de la plantilla que corresponde al Tipo AI del documento
+(DI, IT, PE…). Si el activo no tiene documento, se usa su tipo de activo con la
+tabla `_equivalencias`. Las plantillas están en `plantillas_tipo_ai.json`.
+En sus textos se pueden usar marcadores como `{area}`, `{propietario}` o
+`{custodio}`. Si un campo ya tiene datos, el programa pregunta si se reemplaza
+o si solo se llenan los vacíos. Los valores propuestos no se guardan hasta
+pulsar *Guardar*.
+
 Un documento solo puede tener una fila en la matriz. Como el COD cambia con
 cada versión, la lista *Activos registrados* indica si cada fila está al día:
 
@@ -100,6 +118,9 @@ riesgos_core.py            Lectura/escritura de la hoja 2 (riesgos)
 generar_matriz_activos.py  Crea el Excel de activos vacío con el formato oficial
 catalogos.json             Tipos de activo, procesos, RTO y tablas de valoración C/I/D
 catalogos_riesgos.json     Escalas de probabilidad, impacto, niveles y tratamiento
+plantillas.py              Aplica las plantillas por tipo de documento (pestaña 2) y por Tipo AI (pestañas 3 y 4)
+plantillas_tipo_ai.json    Valores propuestos por Tipo AI para continuidad, acceso, ubicación y riesgo
+plantillas_tipo_documento.json  Respuestas de valoración propuestas por tipo de documento (pestaña 2)
 logo.png                   (opcional) Logo del encabezado de la matriz de activos
 ```
 
@@ -122,6 +143,12 @@ ajustes_usuario.json             Preferencias guardadas
 - **Catálogos de activos y riesgos**: edite `catalogos.json` y
   `catalogos_riesgos.json`. Los valores de riesgos son de ejemplo y deben
   reemplazarse por las escalas oficiales.
+- **Plantillas por tipo de documento**: edite `plantillas_tipo_documento.json`.
+  Si agrega un tipo de documento al catálogo, agregue también su plantilla
+  (o se usará `_defecto`). Los valores incluidos son de ejemplo.
+- **Plantillas por Tipo AI**: edite `plantillas_tipo_ai.json`. Agregue una
+  entrada con el código si crea un Tipo AI nuevo en el catálogo. Los valores
+  incluidos son de ejemplo.
 - **Carpetas**: la carpeta destino de los archivos y la de la matriz documental
   se cambian desde la interfaz. La ruta de la matriz de activos se cambia con
   *Examinar…* o *Nueva…*. Todas se recuerdan entre sesiones.

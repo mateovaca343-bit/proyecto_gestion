@@ -26,11 +26,12 @@ import tkinter as tk
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from plantillas_activos import obtener_plantilla
 
 import ajustes
 from activos_core import CAMPOS, CALCULADOS, PREGUNTAS, Catalogos, MatrizExcel
 from integracion import FuenteDocumentos, cod_base
+import plantillas_activos
+from plantillas import CAMPOS_CONTINUIDAD, PlantillasTipoDocumento
 from riesgos_core import (CAMPOS_RIESGO, CatalogoRiesgos, RiesgosExcel,
                           riesgo_vacio)
 
@@ -38,7 +39,8 @@ SI_NO = ["Sí", "No"]
 TEXTOS_RIESGO = ("amenaza", "vulnerabilidad", "consecuencias", "controles", "acciones")
 COLOR_NIVEL = {"bajo": "#c8e6c9", "medio": "#fff59d", "alto": "#ef9a9a"}
 TAB_RIESGOS = 3
-CAMPOS_BD = ("unidad", "area", "cod_doc")      # se llenan desde la base de datos (solo lectura)
+CAMPOS_BD = ("unidad", "area", "cod_doc")     # se llenan desde la base de datos (solo lectura)
+# "codigo" (columna D) es el código del ACTIVO (MATDPEPRECDI001…): lo asigna la matriz al guardar.
 
 
 class ComboFiltro(ttk.Combobox):
@@ -130,6 +132,7 @@ class PanelActivos(ttk.Frame):
         self.matriz = MatrizExcel(ruta, self.cat)
         self.cat_r = CatalogoRiesgos()
         self.riesgos = RiesgosExcel(ruta, self.cat_r)
+        self.plantillas_doc = PlantillasTipoDocumento()
         self.fuente = None           # FuenteDocumentos: documentos de la base de datos
         self._filas = []             # última lectura de la hoja 1: [(fila, datos)]
         self._iniciado = False
@@ -268,25 +271,33 @@ class PanelActivos(ttk.Frame):
         self.lbl_doc.grid(row=1, column=1, sticky="w")
         self._fila(p, 2, "Unidad de negocio", ttk.Entry(p, textvariable=v["unidad"], state="readonly"))
         self._fila(p, 3, "Dirección / Departamento / Área", ttk.Entry(p, textvariable=v["area"], state="readonly"))
-        self._fila(p, 4, "Código de activo", ttk.Entry(p, textvariable=v["codigo"], state="readonly"))
-        self._fila(p, 5, "Descripción\n(observación del documento)", self.txt_desc)
-        ttk.Separator(p).grid(row=6, column=0, columnspan=2, sticky="ew", pady=8)
-        self._fila(p, 7, "Proceso asociado", self.cb_proceso)
-        self._fila(p, 8, "Tipo de activo *", self.cb_tipo)
-        self.lbl_tipo.grid(row=9, column=1, sticky="w")
-        self._fila(p, 10, "Nombre del activo *", ttk.Entry(p, textvariable=v["nombre"]))
-        ttk.Separator(p).grid(row=11, column=0, columnspan=2, sticky="ew", pady=8)
-        self._fila(p, 12, "Propietario (dueño)", ttk.Entry(p, textvariable=v["propietario"]))
-        self._fila(p, 13, "Custodio (administra)", ttk.Entry(p, textvariable=v["custodio"]))
-        self._fila(p, 14, "Responsable (utiliza/gestiona)", ttk.Entry(p, textvariable=v["responsable"]))
+        self._fila(p, 4, "COD (código del documento)", ttk.Entry(p, textvariable=v["cod_doc"], state="readonly"))
+        self._fila(p, 5, "Código de activo\n(se asigna al guardar)", ttk.Entry(p, textvariable=v["codigo"], state="readonly"))
+        self._fila(p, 6, "Descripción\n(observación del documento)", self.txt_desc)
+        ttk.Separator(p).grid(row=7, column=0, columnspan=2, sticky="ew", pady=8)
+        self._fila(p, 8, "Proceso asociado", self.cb_proceso)
+        self._fila(p, 9, "Tipo de activo *", self.cb_tipo)
+        self.lbl_tipo.grid(row=10, column=1, sticky="w")
+        self._fila(p, 11, "Nombre del activo *", ttk.Entry(p, textvariable=v["nombre"]))
+        ttk.Separator(p).grid(row=12, column=0, columnspan=2, sticky="ew", pady=8)
+        self._fila(p, 13, "Propietario (dueño)", ttk.Entry(p, textvariable=v["propietario"]))
+        self._fila(p, 14, "Custodio (administra)", ttk.Entry(p, textvariable=v["custodio"]))
+        self._fila(p, 15, "Responsable (utiliza/gestiona)", ttk.Entry(p, textvariable=v["responsable"]))
 
     def _tab_valoracion(self, p):
         for i in range(3):
             p.columnconfigure(i, weight=1, uniform="v")
+        auto = ttk.Frame(p)
+        auto.grid(row=0, column=0, columnspan=3, sticky="ew", padx=5, pady=(0, 8))
+        ttk.Button(auto, text="Autorrellenar según tipo de documento",
+                   command=self._autorrellenar_valoracion).pack(side="left")
+        ttk.Label(auto, text="Propone las 12 respuestas según el tipo de documento (Acta, Informe, Oficio…). "
+                             "Editables en plantillas_tipo_documento.json.", foreground="#555",
+                  wraplength=650, justify="left").pack(side="left", padx=8)
         grupos = [("Confidencialidad", 0, 4), ("Integridad", 4, 8), ("Disponibilidad", 8, 12)]
         for col, (titulo, a, b) in enumerate(grupos):
             lf = ttk.LabelFrame(p, text=titulo, padding=8)
-            lf.grid(row=0, column=col, sticky="nsew", padx=5)
+            lf.grid(row=1, column=col, sticky="nsew", padx=5)
             lf.columnconfigure(0, weight=1)
             for j, idx in enumerate(range(a, b)):
                 ttk.Label(lf, text=PREGUNTAS[idx], wraplength=250, justify="left").grid(row=j, column=0, sticky="w", pady=6)
@@ -296,7 +307,7 @@ class PanelActivos(ttk.Frame):
                 cb.bind("<<ComboboxSelected>>", lambda e: self._recalcular())
 
         r = ttk.LabelFrame(p, text="Resultado (se calcula solo)", padding=10)
-        r.grid(row=1, column=0, columnspan=3, sticky="ew", pady=14, padx=5)
+        r.grid(row=2, column=0, columnspan=3, sticky="ew", pady=14, padx=5)
         etiquetas = [("val_c", "Confidencialidad"), ("val_i", "Integridad"), ("val_d", "Disponibilidad"),
                      ("total", "Total propiedades"), ("clasificacion", "Clasificación final"),
                      ("importancia", "Importancia del activo")]
@@ -305,11 +316,17 @@ class PanelActivos(ttk.Frame):
             ttk.Label(r, text=txt).grid(row=0, column=i)
             ttk.Label(r, textvariable=self.res[k], font=("TkDefaultFont", 13, "bold")).grid(row=1, column=i, pady=4)
         self.lbl_aviso = ttk.Label(p, text="", foreground="#b71c1c", wraplength=900, justify="left")
-        self.lbl_aviso.grid(row=2, column=0, columnspan=3, sticky="w", padx=5)
+        self.lbl_aviso.grid(row=3, column=0, columnspan=3, sticky="w", padx=5)
 
     def _tab_resto(self, p):
         p.columnconfigure(1, weight=1)
         v = self.v
+        auto = ttk.Frame(p)
+        auto.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        ttk.Button(auto, text="Llenar según tipo de documento", command=self._llenar_continuidad).pack(side="left")
+        ttk.Label(auto, text="Propone los valores de esta pestaña según el tipo de documento "
+                             "(Acta, Informe, Oficio…). Editables en plantillas_activos.py.",
+                  foreground="#555").pack(side="left", padx=8)
         campos = [
             ("CONTINUIDAD", None),
             ("Impacto por divulgación, alteración o uso no autorizado", "aa"),
@@ -323,14 +340,12 @@ class PanelActivos(ttk.Frame):
             ("Físico (oficina, archivo, caja fuerte…)", "fisico"),
             ("Electrónico (servidor, BD, sistema… / IP fija)", "electronico"),
         ]
-        for r, (txt, k) in enumerate(campos):
+        for r, (txt, k) in enumerate(campos, start=1):
             if k is None:
                 ttk.Label(p, text=txt, font=("TkDefaultFont", 10, "bold"), foreground="#1f4e79"
                           ).grid(row=r, column=0, columnspan=2, sticky="w", pady=(12, 2))
             else:
                 self._fila(p, r, txt, ttk.Entry(p, textvariable=v[k]))
-        ttk.Button(p, text="Autollenar según tipo de documento", command=self._autollenar_resto
-                   ).grid(row=len(campos), column=0, columnspan=2, sticky="w", pady=(14, 0))
 
     # ------------------------------------------------ pestaña 4: riesgos ------
     def _tab_riesgos(self, p):
@@ -341,30 +356,14 @@ class PanelActivos(ttk.Frame):
         self.cb_activo_r.grid(row=0, column=1, sticky="ew")
         self.cb_activo_r.bind("<<ComboboxSelected>>", lambda e: self._al_elegir_activo_r())
         self.cb_activo_r.bind("<Return>", lambda e: self._al_elegir_activo_r())
+        ttk.Button(p, text="Llenar según tipo de documento", command=self._llenar_riesgo).grid(
+            row=0, column=2, padx=(6, 0))
         self.lbl_activo_r = ttk.Label(p, text="Elija un activo guardado en la hoja 1 (debe tener código).",
                                       foreground="#555")
-        self.lbl_activo_r.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 6))
+        self.lbl_activo_r.grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 6))
         f = ttk.Frame(p)
-        f.grid(row=2, column=0, columnspan=2, sticky="nsew")
+        f.grid(row=2, column=0, columnspan=3, sticky="nsew")
         self.rw = self._form_riesgo(f)
-        ttk.Button(p, text="Autollenar según tipo de documento", command=self._autollenar_riesgo
-                   ).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
-
-    def _autollenar_riesgo(self):
-        """Botón de la pestaña 4: propone el análisis según el tipo de documento del activo."""
-        d = self._activo_r()
-        if d is None:
-            messagebox.showinfo("Autollenar", "Primero elija un activo.")
-            return
-        tipo = self.fuente.tipo_documento_de(d["cod_doc"]) if self.fuente else ""
-        plantilla = obtener_plantilla(tipo, "riesgo")
-        actual = self._r_get(self.rw)
-        if any(str(actual.get(k, "")).strip() for k in plantilla) and not messagebox.askyesno(
-                "Autollenar", "Hay campos con texto. ¿Reemplazarlos con la propuesta?"):
-            return
-        actual.update(plantilla)
-        self._r_set(self.rw, actual)
-        self.lbl_activo_r.config(text=self.lbl_activo_r.cget("text") + "   (propuesta aplicada; pulse Guardar)")
 
     def _form_riesgo(self, f):
         w = {}
@@ -427,7 +426,8 @@ class PanelActivos(ttk.Frame):
         p.columnconfigure(0, weight=1)
         cols = ("fila", "codigo", "cod_doc", "nombre", "tipo", "unidad", "clasificacion", "riesgos", "bd")
         self.tree = ttk.Treeview(p, columns=cols, show="headings", selectmode="browse")
-        for c, t, w in [("fila", "Fila", 50), ("codigo", "Código", 140), ("cod_doc", "COD", 280), ("nombre", "Nombre", 220),
+        for c, t, w in [("fila", "Fila", 50), ("codigo", "Código activo", 120), ("cod_doc", "COD documento", 300),
+                        ("nombre", "Nombre", 220),
                         ("tipo", "Tipo", 150), ("unidad", "Unidad", 130), ("clasificacion", "Clasificación", 100),
                         ("riesgos", "Riesgo", 60), ("bd", "En base de datos", 110)]:
             self.tree.heading(c, text=t)
@@ -493,10 +493,8 @@ class PanelActivos(ttk.Frame):
         self._r_set(self.rw, {})
 
     def _refrescar_activos_r(self, filas):
-        # más reciente primero: las filas más abajo en la hoja 1 son las registradas después
-        self.activos_r = {f"{d['codigo']} — {d['nombre']}": d
-                          for _, d in sorted(filas, key=lambda x: x[0], reverse=True) if d["codigo"]}
-        self.cb_activo_r.set_valores(list(self.activos_r))
+        self.activos_r = {f"{d['codigo']} — {d['nombre']}": d for _, d in filas if d["codigo"]}
+        self.cb_activo_r.set_valores(sorted(self.activos_r))
         if self.r_sel.get() and self.r_sel.get() not in self.activos_r:
             self.r_sel.set("")
             self._limpiar_riesgos()
@@ -561,7 +559,7 @@ class PanelActivos(ttk.Frame):
                 self.estado.set(f"✔ Fila de {d['codigo']} eliminada de la hoja 2")
             else:
                 self.matriz.guardar_generales({k: var.get().strip() for k, var in self.g.items()})
-                fila = self.riesgos.guardar(d["codigo"], d["nombre"], d["proceso"], r, d["cod_doc"])
+                fila = self.riesgos.guardar(d["codigo"], d["nombre"], d["proceso"], r, d.get("cod_doc", ""))
                 self.estado.set(f"✔ Riesgo de {d['codigo']} guardado en la hoja 2 (fila {fila})")
         except PermissionError:
             messagebox.showerror("Archivo en uso", "Cierre el Excel (está abierto) e intente de nuevo.")
@@ -591,8 +589,8 @@ class PanelActivos(ttk.Frame):
     def _al_elegir_documento(self):
         doc = self.fuente.buscar(self.doc_sel.get()) if self.fuente else None
         if doc is None:
-            self.lbl_doc.config(text="Ese documento no está entre los aprobados (A) o aprobados para ejecución (E). "
-                                     "Elíjalo de la lista (use ↻ si lo acaba de aprobar).")
+            self.lbl_doc.config(text="Ese documento no existe en la base de datos. Elíjalo de la lista "
+                                     "(use ↻ si lo acaba de registrar).")
             return
         fila = self._fila_de_documento(doc["cod"])
         if fila is not None and fila != self.fila_edicion:
@@ -614,8 +612,6 @@ class PanelActivos(ttk.Frame):
             self.v[k].set(datos[k])
         self._poner_descripcion(datos["descripcion"])
         self.doc_sel.set(self.fuente.etiqueta(doc))
-        if self.fila_edicion is None or not MatrizExcel.codigo_valido(self.v["codigo"].get()):
-            self._proponer_codigo()
 
         nombre = self.fuente.nombre_sugerido(doc)
         if not self.v["nombre"].get().strip() or self.v["nombre"].get() == self._nombre_auto:
@@ -636,34 +632,10 @@ class PanelActivos(ttk.Frame):
             extra.append(f"Fecha: {doc['fecha']}")
         self.lbl_doc.config(text="   |   ".join(extra))
 
-    def _proponer_codigo(self):
-        """Muestra el código de activo que se asignará al guardar (MATDPEPRECDI + secuencial)."""
-        try:
-            self.v["codigo"].set(self.matriz.proximo_codigo())
-        except Exception:
-            self.v["codigo"].set("")
-
     def _poner_descripcion(self, texto):
         self.txt_desc.delete("1.0", "end")
         self.txt_desc.insert("1.0", texto or "")
-    
-    def _tipo_doc_actual(self):
-        codigo = self.v["cod_doc"].get().strip()
-        return self.fuente.tipo_documento_de(codigo) if (self.fuente and codigo) else ""
 
-    def _autollenar_resto(self):
-        """Botón de la pestaña 3: llena los campos según el tipo de documento elegido."""
-        if not self.v["cod_doc"].get().strip():
-            messagebox.showinfo("Autollenar", "Primero elija un documento en la pestaña Identificación.")
-            return
-        plantilla = obtener_plantilla(self._tipo_doc_actual(), "resto")
-        escritos = [k for k in plantilla if self.v[k].get().strip()]
-        if escritos and not messagebox.askyesno(
-                "Autollenar", "Hay campos con texto. ¿Reemplazarlos con la propuesta?"):
-            return
-        for k, valor in plantilla.items():
-            self.v[k].set(valor)
- 
     def _sincronizar(self):
         """Actualiza en la hoja 1 (y en la hoja 2) los activos cuyo documento
         cambió en la base: nueva versión (otro COD), observación o nombres de
@@ -678,22 +650,6 @@ class PanelActivos(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo leer el Excel:\n{e}")
             return
-        antiguos = [f for f, d in filas if d["codigo"] and not MatrizExcel.codigo_valido(d["codigo"])]
-        if antiguos and messagebox.askyesno(
-                "Códigos antiguos",
-                f"{len(antiguos)} activo(s) tienen el código antiguo (el COD del documento).\n"
-                "¿Asignarles el código nuevo (MATDPEPRECDI001, 002…)? También se actualiza la hoja 2."):
-            try:
-                for viejo, nuevo, f in self.matriz.migrar_codigos():
-                    d = dict(filas)[f]
-                    try:
-                        self.riesgos.actualizar_activo(viejo, nuevo, d["nombre"], d["proceso"], d["cod_doc"])
-                    except ValueError as e:
-                        messagebox.showwarning("Hoja 2", str(e))
-                filas = self.matriz.listar()
-            except PermissionError:
-                messagebox.showerror("Archivo en uso", "Cierre el Excel (está abierto) e intente de nuevo.")
-                return
         cambios, huerfanos = self.fuente.cambios_pendientes(filas)
         nota = ""
         if huerfanos:
@@ -703,8 +659,7 @@ class PanelActivos(ttk.Frame):
         if not cambios:
             messagebox.showinfo("Sincronizar", "Todos los activos coinciden con la base de datos." + nota)
             return
-        nombres = {"unidad": "unidad", "area": "área", "cod_doc": "versión del documento",
-                   "descripcion": "descripción"}
+        nombres = {"unidad": "unidad", "area": "área", "cod_doc": "COD documento", "descripcion": "descripción"}
         lineas = [f"fila {f}: {viejo}" + (f" → {dif['cod_doc']}" if "cod_doc" in dif else "") +
                   f"  ({', '.join(nombres[k] for k in dif)})" for f, viejo, dif in cambios[:15]]
         if len(cambios) > 15:
@@ -714,8 +669,15 @@ class PanelActivos(ttk.Frame):
                                    "\n\n¿Continuar?"):
             return
         errores = []
+        datos_fila = dict(filas)
         try:
             self.matriz.actualizar_campos({f: dif for f, _viejo, dif in cambios})
+            # La hoja 2 se enlaza por el código del ACTIVO (columna D); lo que cambia es el
+            # COD del documento (columna B de la hoja 2).
+            mapa = {datos_fila[f]["codigo"]: dif["cod_doc"] for f, _viejo, dif in cambios
+                    if "cod_doc" in dif and datos_fila[f]["codigo"]}
+            if mapa:
+                self.riesgos.sincronizar_cod(mapa)
         except PermissionError:
             messagebox.showerror("Archivo en uso", "Cierre el Excel (está abierto) e intente de nuevo.")
             return
@@ -727,6 +689,136 @@ class PanelActivos(ttk.Frame):
                                    "\n• ".join(errores))
         self.estado.set(f"✔ {len(cambios)} activo(s) sincronizado(s) con la base de datos")
         self._refrescar_lista()
+
+    # ------------------------------------ plantillas por tipo de documento --
+    def _tipo_documento_de(self, codigo):
+        """(cod_tipo, nom_tipo, motivo). Si falla, recarga la base una vez y reintenta."""
+        for intento in range(2):
+            if self.fuente is None or intento == 1:
+                self._cargar_fuente()
+            if self.fuente is None:
+                return "", "", "No se pudo leer la base de datos de documentos."
+            cod, nom = self.fuente.tipo_documento(codigo)
+            if cod:
+                return cod, nom, ""
+        return "", "", self.fuente.diagnosticar(codigo)
+
+    def _plantilla_para(self, activo):
+        """(código del tipo de documento, descripción del origen) para el
+        activo, o (None, motivo) si no se puede determinar el tipo."""
+        codigo_activo = (activo.get("cod_doc") or "").strip()     # COD del documento (columna E)
+        if not codigo_activo:
+            return None, ("Este activo no tiene COD de documento (columna E). Cárguelo para editar, "
+                          "vuelva a elegir el documento en la pestaña 1 y guarde.")
+        cod_tipo, nom_tipo, motivo = self._tipo_documento_de(codigo_activo)
+        if not cod_tipo:
+            return None, "No se pudo determinar el tipo de documento de este activo.\n\n" + motivo
+        if plantillas_activos.tiene_plantilla(cod_tipo):
+            origen = f"tipo de documento {cod_tipo} - {nom_tipo}"
+        else:
+            origen = f"tipo de documento {cod_tipo} - {nom_tipo} (plantilla por defecto)"
+        return cod_tipo, origen
+
+    @staticmethod
+    def _preguntar_reemplazo(ocupados):
+        """True = reemplazar todo, False = solo vacíos, None = cancelar."""
+        if not ocupados:
+            return True
+        return messagebox.askyesnocancel(
+            "Campos con datos",
+            f"{len(ocupados)} campo(s) ya tienen datos: {', '.join(ocupados)}.\n\n"
+            "Sí = reemplazarlos con la plantilla\nNo = llenar solo los campos vacíos\nCancelar = no hacer nada")
+
+    def _llenar_continuidad(self):
+        activo = self._datos()
+        codigo, origen = self._plantilla_para(activo)
+        if codigo is None:
+            messagebox.showinfo("Sin plantilla", origen)
+            return
+        plantilla = plantillas_activos.obtener_plantilla(codigo, "resto")
+        valores = {k: plantilla[k] for k in CAMPOS_CONTINUIDAD if plantilla.get(k)}
+        if not valores:
+            messagebox.showinfo("Sin plantilla", f"La plantilla {codigo} no define valores de continuidad.")
+            return
+        ocupados = [k for k in valores if self.v[k].get().strip() and self.v[k].get().strip() != valores[k]]
+        reemplazar = self._preguntar_reemplazo(ocupados)
+        if reemplazar is None:
+            return
+        n = 0
+        for k, val in valores.items():
+            if k in CAMPOS_CONTINUIDAD and (reemplazar or not self.v[k].get().strip()):
+                self.v[k].set(val)
+                n += 1
+        self.estado.set(f"✔ {n} campo(s) de continuidad/acceso/ubicación llenados ({origen}). "
+                        "Revíselos y guarde el activo.")
+
+    def _autorrellenar_valoracion(self):
+        """Pone las respuestas de la pestaña Valoración según el tipo de documento."""
+        if self.plantillas_doc.error:
+            messagebox.showinfo("Sin plantillas", self.plantillas_doc.error)
+            return
+        codigo_activo = self.v["cod_doc"].get().strip()
+        if not codigo_activo:
+            messagebox.showinfo("Falta el documento", "Primero elija el documento en la pestaña 1.")
+            self.nb.select(0)
+            return
+        cod_tipo, nom_tipo, motivo = self._tipo_documento_de(codigo_activo)
+        if not cod_tipo:
+            messagebox.showinfo("Sin tipo de documento",
+                                "No se pudo determinar el tipo de documento de este activo.\n\n" + motivo)
+            return
+        plantilla, es_defecto = self.plantillas_doc.resolver(cod_tipo)
+        if plantilla is None:
+            messagebox.showinfo("Sin plantilla",
+                                f"No hay plantilla para el tipo de documento «{cod_tipo} - {nom_tipo}».\n"
+                                f"Plantillas disponibles: {', '.join(self.plantillas_doc.codigos()) or 'ninguna'}.")
+            return
+        respuestas, avisos = self.plantillas_doc.respuestas(plantilla, self.cat)
+        if not respuestas:
+            messagebox.showwarning("Plantilla no válida", "\n".join(avisos))
+            return
+        # ¿el usuario ya respondió algo distinto a los valores iniciales y a la plantilla?
+        cambiadas = [f"pregunta {k[1:]}" for k, val in respuestas.items()
+                     if self.v[k].get() not in ("", "No", val)]
+        if cambiadas and not messagebox.askyesno(
+                "Valoración con respuestas",
+                f"Ya hay respuestas marcadas ({', '.join(cambiadas)}).\n\n"
+                "¿Reemplazar todas las respuestas con la plantilla del tipo de documento?"):
+            return
+        for k, val in respuestas.items():
+            self.v[k].set(val)
+        self._recalcular()
+        origen = f"{cod_tipo} - {nom_tipo}" + (" (plantilla por defecto)" if es_defecto else "")
+        if avisos:
+            messagebox.showwarning("Revise la plantilla", "\n".join(avisos))
+        self.estado.set(f"✔ Valoración propuesta según el tipo de documento {origen}. "
+                        "Revísela y guarde el activo.")
+
+    def _llenar_riesgo(self):
+        activo = self._activo_r()
+        if activo is None:
+            messagebox.showwarning("Falta activo", "Elija primero el activo al que pertenece el riesgo.")
+            return
+        codigo, origen = self._plantilla_para(activo)
+        if codigo is None:
+            messagebox.showinfo("Sin plantilla", origen)
+            return
+        valores, avisos = plantillas_activos.riesgo_validado(codigo, self.cat_r)
+        if not valores:
+            messagebox.showinfo("Sin plantilla", f"La plantilla {codigo} no define valores de riesgo.")
+            return
+        actual = self._r_get(self.rw)
+        ocupados = [k for k in valores if actual.get(k) and actual[k] != valores[k]]
+        reemplazar = self._preguntar_reemplazo(ocupados)
+        if reemplazar is None:
+            return
+        for k, val in valores.items():
+            if reemplazar or not actual.get(k):
+                actual[k] = val
+        self._r_set(self.rw, actual)
+        if avisos:
+            messagebox.showwarning("Plantilla incompleta", "\n".join(avisos))
+        self.estado.set(f"✔ Riesgo propuesto ({origen}). Revíselo y pulse «Guardar riesgos».")
 
     # --------------------------------------------------------------- eventos --
     def _al_cambiar_tipo(self, _e=None):
@@ -765,7 +857,7 @@ class PanelActivos(ttk.Frame):
         if not d["cod_doc"]:
             messagebox.showwarning("Falta el documento",
                                    "Elija el documento de la base de datos (pestaña 1). De él se toman la "
-                                   "unidad, el área y la descripción.")
+                                   "unidad, el área, el código y la descripción.")
             self.nb.select(0)
             return False
         faltan = [n for k, n in [("tipo", "Tipo de activo"), ("nombre", "Nombre del activo")] if not d[k]]
@@ -812,16 +904,17 @@ class PanelActivos(ttk.Frame):
             anterior = self.matriz.leer(self.fila_edicion) if self.fila_edicion is not None else None
             self.matriz.guardar_generales({k: var.get().strip() for k, var in self.g.items()})
             fila = self.matriz.escribir(d, self.fila_edicion)
-            d["codigo"] = self.matriz.leer(fila)["codigo"]          # código asignado (MATDPEPRECDI###)
-            if anterior:            # mantener sincronizada la hoja 2 si cambió código/nombre/proceso
-                self.riesgos.actualizar_activo(anterior["codigo"], d["codigo"], d["nombre"], d["proceso"], d["cod_doc"])
+            if anterior:            # mantener sincronizada la hoja 2 si cambió código/nombre/proceso/COD
+                guardado = self.matriz.leer(fila)        # el código de activo puede haberse regenerado
+                self.riesgos.actualizar_activo(anterior["codigo"], guardado["codigo"], d["nombre"],
+                                               d["proceso"], d["cod_doc"])
         except PermissionError:
             messagebox.showerror("Archivo en uso", "Cierre el Excel (está abierto) e intente de nuevo.")
             return
         except Exception as e:
             messagebox.showerror("Error al guardar", str(e))
             return
-        self.estado.set(f"✔ Guardado en la fila {fila} ({d['codigo']})")
+        self.estado.set(f"✔ Guardado en la fila {fila} ({d['cod_doc']})")
         self._limpiar(total=False)
         self._refrescar_lista()
 
@@ -852,16 +945,30 @@ class PanelActivos(ttk.Frame):
             return
         try:
             filas = self.matriz.listar()
-            self._filas = filas
-            if self.matriz.aviso:                                  # el libro se convirtió al formato con columna COD
-                messagebox.showinfo("Matriz actualizada", self.matriz.aviso)
-                self.matriz.aviso = ""
+        except Exception as e:
+            self.estado.set(f"No se pudo leer la hoja 1 del Excel: {e}")
+            return
+        self._filas = filas
+        # La hoja 2 nunca debe impedir que se vea la lista de activos: si falla, se avisa
+        # en la barra de estado y la lista se muestra igual.
+        errores_h2 = []
+        con_riesgo = {}
+        try:
             con_riesgo = self.riesgos.codigos_con_riesgos()
-            try:                       # mantener la columna COD de la hoja 2 al día con la hoja 1
-                self.riesgos.sincronizar_cod({d["codigo"]: d["cod_doc"] for _, d in filas if d["codigo"]})
-            except Exception:
-                pass                   # p. ej. Excel abierto: se reintenta en la próxima actualización
+        except Exception as e:
+            errores_h2.append(f"leer riesgos: {e}")
+        try:        # mantiene la columna COD de la hoja 2 igual que la de la hoja 1
+            self.riesgos.sincronizar_cod({d["codigo"]: d["cod_doc"] for _, d in filas
+                                          if d["codigo"] and d["cod_doc"]})
+        except PermissionError:
+            pass    # Excel abierto: se reintenta en la próxima actualización
+        except Exception as e:
+            errores_h2.append(f"sincronizar COD: {e}")
+        try:
             self._mostrar_aviso_riesgos()
+        except Exception:
+            pass
+        try:
             for fila, d in filas:
                 en_bd = self.fuente.estado_codigo(d["cod_doc"]) if self.fuente else "?"
                 if en_bd == "Sí" and self.fuente:              # mismo COD, pero ¿cambió la observación…?
@@ -872,9 +979,14 @@ class PanelActivos(ttk.Frame):
                 self.tree.insert("", "end", iid=str(fila), tags=(tag,) if tag else (),
                                  values=(fila, d["codigo"], d["cod_doc"], d["nombre"], d["tipo"], d["unidad"],
                                          d["clasificacion"], "Sí" if con_riesgo.get(d["codigo"]) else "—", en_bd))
+        except Exception as e:
+            self.estado.set(f"No se pudo mostrar la lista de activos: {e}")
+        try:
             self._refrescar_activos_r(filas)
         except Exception as e:
-            self.estado.set(f"No se pudo leer el Excel: {e}")
+            errores_h2.append(f"lista de riesgos: {e}")
+        if errores_h2:
+            self.estado.set("Aviso hoja 2 → " + " | ".join(errores_h2))
 
     def _cargar_seleccion(self):
         sel = self.tree.selection()
@@ -886,11 +998,12 @@ class PanelActivos(ttk.Frame):
         self.fila_edicion = fila
         self._nombre_auto = self._tipo_auto = ""
         self._poner_datos(d)
-        if not MatrizExcel.codigo_valido(d["codigo"]):          # fila con código antiguo
-            self._proponer_codigo()
         doc = self.fuente.buscar(d["cod_doc"]) if (self.fuente and d["cod_doc"]) else None
         self.doc_sel.set(self.fuente.etiqueta(doc) if doc else d["cod_doc"])
-        if doc is None:
+        if not d["cod_doc"]:
+            self.lbl_doc.config(text="⚠ Esta fila no tiene COD de documento: elija el documento en la lista "
+                                     "y guarde para vincularla.")
+        elif doc is None:
             self.lbl_doc.config(text="⚠ Este código ya no existe en la base de datos.")
         elif doc["cod"] != d["cod_doc"] or self.fuente.cambios_pendientes([(fila, d)])[0]:
             self.lbl_doc.config(text=f"⚠ El documento cambió en la base (versión actual: {doc['cod']}). "
