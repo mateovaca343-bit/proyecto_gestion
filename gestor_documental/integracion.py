@@ -25,6 +25,8 @@ partes es un COD base (sin ESTADO). En ambos casos la 8.ª parte es el tipo de
 documento.
 """
 import os
+import re
+import unicodedata
 
 import db
 
@@ -38,9 +40,24 @@ SEPARADOR_ETIQUETA = " — "
 # Guiones tipográficos que Excel/Word suelen colar al copiar y pegar.
 _GUIONES_RAROS = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
 
+# Nombres del catálogo 'estado' que permiten usar un documento como activo
+# (se comparan sin tildes ni mayúsculas).
+NOMBRES_ESTADO_SELECCIONABLE = {"aprobado", "aprobado para ejecucion"}
+
 PARTES_COD = 12        # 11 partes del documento + ESTADO
 PARTES_COD_BASE = 11   # sin ESTADO
 INDICE_TIPO_DOCUMENTO = 7
+
+
+def _sin_tildes(txt):
+    t = unicodedata.normalize("NFD", txt or "")
+    return "".join(c for c in t if unicodedata.category(c) != "Mn").strip().casefold()
+
+
+def _letra_estado(estado):
+    """'A2' -> 'A'."""
+    m = re.match(r"[A-Za-z]+", (estado or "").strip())
+    return m.group(0).upper() if m else ""
 
 
 def normalizar_cod(texto):
@@ -77,11 +94,38 @@ class FuenteDocumentos:
 
     def __init__(self):
         db.init_db()
-        self.docs = db.listar_documentos_base()              # último registro de cada documento
-        self.por_base = {normalizar_cod(d["cod_base"]): d for d in self.docs}
-        self.cods = {normalizar_cod(d["cod"]) for d in db.listar_documentos()}
         self._nom = {t: dict(db.listar_catalogo(t))
-                     for t in ("unidad", "area", "departamento", "tipo_documento", "proyecto", "tipo_ai")}
+                     for t in ("unidad", "area", "departamento", "tipo_documento",
+                               "proyecto", "tipo_ai", "estado")}
+        # Letras del catálogo 'estado' cuyo nombre es Aprobado / Aprobado para ejecución
+        self.letras_seleccionables = {
+            c.strip().upper() for c, n in db.listar_catalogo("estado")
+            if _sin_tildes(n) in NOMBRES_ESTADO_SELECCIONABLE
+        } or {"A"}                                   # respaldo si el catálogo no los tiene
+
+        todos = db.listar_documentos()               # ordenados por id (el último gana)
+        ultimo, ultimo_ok = {}, {}
+        for d in todos:
+            base = normalizar_cod(cod_base(d["cod"]))
+            d["cod_base"] = base
+            ultimo[base] = d
+            if self.es_seleccionable(d):
+                ultimo_ok[base] = d
+
+        # Combo: solo documentos con una versión aprobada (la más reciente de ellas)
+        self.docs = sorted(ultimo_ok.values(), key=lambda d: d["id"], reverse=True)
+        # Sincronización: versión aprobada si existe; si no, el último registro
+        self.por_base = {b: ultimo_ok.get(b, d) for b, d in ultimo.items()}
+        self.cods = {normalizar_cod(d["cod"]) for d in todos}
+
+    def es_seleccionable(self, doc):
+        """True si el documento está Aprobado o Aprobado para ejecución."""
+        return _letra_estado(doc.get("estado")) in self.letras_seleccionables
+
+    def buscar_seleccionable(self, texto):
+        """Como buscar(), pero None si el documento no está aprobado."""
+        doc = self.buscar(texto)
+        return doc if doc and self.es_seleccionable(doc) else None
 
     # ---------------------------------------------------------- etiquetas --
     @staticmethod

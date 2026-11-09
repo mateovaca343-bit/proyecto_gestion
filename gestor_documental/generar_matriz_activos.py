@@ -265,6 +265,8 @@ def construir_hoja_activos(wb, n_filas, con_ejemplo):
             celda.font = fuente("Calibri", 10)
             celda.border = BORDE_FINO
             celda.fill = relleno(BLANCO)
+        for c in range(1, 12):                                  # A..K: texto a la izquierda, ajustar texto
+            ws.cell(row=r, column=c).alignment = alinear("left", "center", ajustar=True)
         for c in range(24, 38):                                 # X..AK centradas
             ws.cell(row=r, column=c).alignment = alinear(ajustar=True)
         for c in range(12, 24):                                 # L..W centradas

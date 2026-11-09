@@ -592,6 +592,10 @@ class PanelActivos(ttk.Frame):
             self.lbl_doc.config(text="Ese documento no existe en la base de datos. Elíjalo de la lista "
                                      "(use ↻ si lo acaba de registrar).")
             return
+        if not self.fuente.es_seleccionable(doc):
+            self.lbl_doc.config(text="⚠ Ese documento no está Aprobado ni Aprobado para ejecución, "
+                                     "por lo que no puede registrarse como activo. Elija otro de la lista.")
+            return
         fila = self._fila_de_documento(doc["cod"])
         if fila is not None and fila != self.fila_edicion:
             if messagebox.askyesno("Activo ya registrado",
@@ -872,6 +876,21 @@ class PanelActivos(ttk.Frame):
             messagebox.showwarning("Falta dato", "Seleccione el tiempo máximo tolerable de interrupción (pestaña Valoración).")
             self.nb.select(1)
             return False
+        if self.fuente is not None and d["cod_doc"]:
+            doc_v = self.fuente.buscar(d["cod_doc"])
+            if doc_v is not None and not self.fuente.es_seleccionable(doc_v):
+                # Una fila ya guardada con el mismo documento se puede seguir editando
+                # aunque el documento haya cambiado de estado; un documento NUEVO no.
+                previo = ""
+                if self.fila_edicion is not None:
+                    previo = (self.matriz.leer(self.fila_edicion).get("cod_doc") or "").strip()
+                if not previo or cod_base(previo) != cod_base(d["cod_doc"]):
+                    messagebox.showwarning(
+                        "Documento no aprobado",
+                        f"El documento {d['cod_doc']} no está Aprobado ni Aprobado para ejecución.\n\n"
+                        "Solo se pueden registrar como activos documentos aprobados.")
+                    self.nb.select(0)
+                    return False
         if self.fuente is not None and self.fuente.buscar(d["cod_doc"]) is None and not messagebox.askyesno(
                 "Documento no encontrado",
                 f"El código {d['cod_doc']} ya no corresponde a ningún documento de la base de datos.\n\n"
@@ -1009,6 +1028,9 @@ class PanelActivos(ttk.Frame):
             self.lbl_doc.config(text=f"⚠ El documento cambió en la base (versión actual: {doc['cod']}). "
                                      "Elíjalo de nuevo en la lista para tomar sus datos, o use "
                                      "«Sincronizar con base de datos».")
+        elif not self.fuente.es_seleccionable(doc):
+            self.lbl_doc.config(text="⚠ Este documento ya no está Aprobado ni Aprobado para ejecución "
+                                     f"(versión actual: {doc['cod']}).")
         else:
             self.lbl_doc.config(text="Datos tomados de la base de datos.")
         self.nb.select(0)
