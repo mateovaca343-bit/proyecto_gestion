@@ -1,0 +1,60 @@
+('D:\\python\\Nueva carpeta '
+ '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\GestorDocumental.pkg',
+ {'BINARY': True,
+  'DATA': True,
+  'EXECUTABLE': True,
+  'EXTENSION': True,
+  'PYMODULE': True,
+  'PYSOURCE': True,
+  'PYZ': False,
+  'SPLASH': True,
+  'SYMLINK': False},
+ [('pyi-contents-directory _internal', '', 'OPTION'),
+  ('PYZ-00.pyz',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\PYZ-00.pyz',
+   'PYZ'),
+  ('struct',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\localpycs\\struct.pyc',
+   'PYMODULE'),
+  ('pyimod01_archive',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\localpycs\\pyimod01_archive.pyc',
+   'PYMODULE'),
+  ('pyimod02_importers',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\localpycs\\pyimod02_importers.pyc',
+   'PYMODULE'),
+  ('pyimod03_ctypes',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\localpycs\\pyimod03_ctypes.pyc',
+   'PYMODULE'),
+  ('pyimod04_pywin32',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\pyinstaller\\GestorDocumental\\localpycs\\pyimod04_pywin32.pyc',
+   'PYMODULE'),
+  ('pyiboot01_bootstrap',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\.venv-build\\Lib\\site-packages\\PyInstaller\\loader\\pyiboot01_bootstrap.py',
+   'PYSOURCE'),
+  ('pyi_rth_inspect',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth_inspect.py',
+   'PYSOURCE'),
+  ('pyi_rth__tkinter',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\.venv-build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks\\pyi_rth__tkinter.py',
+   'PYSOURCE'),
+  ('lanzador',
+   'D:\\python\\Nueva carpeta '
+   '(5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\lanzador.py',
+   'PYSOURCE')],
+ 'python314.dll',
+ True,
+ False,
+ False,
+ [],
+ None,
+ None,
+ None)

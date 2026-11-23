@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "empaquetado": true,
+  "datos": "D:\\python\\Nueva carpeta (5)\\proyecto_gestion-feature-Matriz_Activos\\proyecto_gestion-feature-Matriz_Activos\\gestor_documental\\build\\verificacion\\archivo\\datos",
+  "recursos": "C:\\Users\\DELL\\AppData\\Local\\Temp\\_MEI000007ac2",
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "tcl": "8.6.15",
+  "openpyxl": "3.1.5",
+  "pypdf": "7.1.0",
+  "pillow": "13.0.0"
+}

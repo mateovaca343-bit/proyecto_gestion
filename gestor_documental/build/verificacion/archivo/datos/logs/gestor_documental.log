@@ -1,0 +1,15 @@
+2026-11-22 22:53:57,022 INFO root: Inicio; empaquetado=True; datos=D:\python\Nueva carpeta (5)\proyecto_gestion-feature-Matriz_Activos\proyecto_gestion-feature-Matriz_Activos\gestor_documental\build\verificacion\archivo\datos
+2026-11-22 22:53:57,153 ERROR root: Error al iniciar el programa
+Traceback (most recent call last):
+  File "lanzador.py", line 115, in ejecutar
+  File "lanzador.py", line 67, in verificar_instalacion
+  File "tkinter\__init__.py", line 2597, in Tcl
+  File "tkinter\__init__.py", line 2484, in __init__
+_tkinter.TclError: Can't find a usable init.tcl in the following directories: 
+    {C:\Users\DELL\AppData\Local\Temp\_MEI00005a3c2\_tcl_data} C:/Users/DELL/AppData/Local/Temp/lib/tcl8.6 {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/verificacion/archivo/lib/tcl8.6} {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/verificacion/lib/tcl8.6} {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/verificacion/archivo/library} {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/verificacion/library} {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/verificacion/tcl8.6.15/library} {D:/python/Nueva carpeta (5)/proyecto_gestion-feature-Matriz_Activos/proyecto_gestion-feature-Matriz_Activos/gestor_documental/build/tcl8.6.15/library}
+
+
+
+This probably means that Tcl wasn't installed properly.
+
+2026-11-22 22:55:33,824 INFO root: Inicio; empaquetado=True; datos=D:\python\Nueva carpeta (5)\proyecto_gestion-feature-Matriz_Activos\proyecto_gestion-feature-Matriz_Activos\gestor_documental\build\verificacion\archivo\datos
